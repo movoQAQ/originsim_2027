@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <!--xmacro_define_block: livox-->
+  <xmacro_define_block name="livox_frame" params="prefix parent pose update_rate samples">
+    <joint name="${prefix}livox_joint" type="fixed">
+      <pose relative_to="${parent}">${pose}</pose>
+      <parent>${parent}</parent>
+      <child>${prefix}livox_frame</child>
+    </joint>
+    <link name="${prefix}livox_frame">
+      <pose relative_to="${prefix}livox_joint">0.0 0.0 0.0 0 0 0</pose>
+      <inertial>
+        <pose>0 0 -0.017 0 0 0</pose>
+        <xmacro_block name="inertia_cylinder" m="0.265" r="0.0325" l="0.060" />
+      </inertial>
+      <!-- Official Livox MID-360: height 60mm, diameter 65mm, optical origin 47mm above base / 13mm below top -->
+      <visual name="visual">
+        <pose>0.0 0.0 -0.017 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.0325</radius>
+            <length>0.060</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.15 0.15 0.18 1</ambient>
+          <diffuse>0.2 0.2 0.24 1</diffuse>
+          <specular>0.1 0.1 0.1 1</specular>
+        </material>
+      </visual>
+      <!-- Front (+X) orientation indicator so yaw mounting angle is visible in Gazebo -->
+      <visual name="front_indicator">
+        <pose>0.030 0.0 -0.017 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.016 0.020</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8 0.2 0.1 1</ambient>
+          <diffuse>0.9 0.25 0.1 1</diffuse>
+        </material>
+      </visual>
+
+      <sensor name="${prefix}mid360_lidar" type="gpu_lidar">
+        <pose>0 0 0 0 0 0</pose>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>${update_rate}</update_rate>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>${samples}</samples>
+              <resolution>1.0</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>6.2831852</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>32</samples>
+              <min_angle>-0.12217304764</min_angle>
+              <max_angle>0.90757121104</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.1</min>
+            <max>40.0</max>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.01</stddev>
+          </noise>
+        </ray>
+      </sensor>
+    </link>
+  </xmacro_define_block>
+
+  <!--Livox mid360-->
+  <model name='simple_livox'>
+    <pose>0 0 0.2 0 0 0</pose>
+    <link name="aft_mapped">
+      <inertial>
+        <xmacro_block name="inertia_box" m="0.4" x="0.4" y="0.4" z="0.4" />
+      </inertial>
+      <visual name="visual">
+        <xmacro_block name="geometry_box" x="0.4" y="0.4" z="0.4" />
+      </visual>
+      <collision name="collision">
+        <xmacro_block name="geometry_box" x="0.4" y="0.4" z="0.4" />
+      </collision>
+    </link>
+    <!--update_rate(10-15),samples(400)-->
+    <xmacro_block name="livox" prefix="simple_" parent="aft_mapped" pose="0 0 0.2 0 0 0" update_rate="10" samples="1500"/>
+  </model>
+</sdf>

@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+    <xmacro_define_block name="swerve_wheel" params="prefix parent pose side">
+        <joint name="${prefix}_mount_joint" type="fixed">
+            <pose relative_to="${parent}">${pose}</pose>
+            <parent>${parent}</parent>
+            <child>${prefix}_mount</child>
+        </joint>
+        <link name="${prefix}_mount">
+            <pose relative_to="${prefix}_mount_joint">0 0 0 0 0 0</pose>
+            <inertial>
+                <pose>0 ${-0.04*side} 0.02 0 0 0</pose>
+                <xmacro_block name="inertia_box" m="0.25" x="0.055" y="0.10" z="0.025"/>
+            </inertial>
+            <visual name="mount_arm">
+                <pose>0 ${-0.04*side} 0.02 0 0 0</pose>
+                <xmacro_block name="geometry_box" x="0.055" y="0.10" z="0.025"/>
+                <material><ambient>0.3 0.35 0.4 1</ambient><diffuse>0.3 0.35 0.4 1</diffuse></material>
+            </visual>
+        </link>
+        <joint name="${prefix}_steering_joint" type="revolute">
+            <pose relative_to="${prefix}_mount">0 0 0 0 0 0</pose>
+            <parent>${prefix}_mount</parent>
+            <child>${prefix}_steering</child>
+            <axis>
+                <xyz>0 0 1</xyz>
+                <!-- GM6020 steering motor: ~1.2-3.0 N*m, high speed -->
+                <limit><lower>-1e16</lower><upper>1e16</upper><effort>3.0</effort><velocity>20.0</velocity></limit>
+                <dynamics><damping>0.15</damping></dynamics>
+            </axis>
+        </joint>
+        <link name="${prefix}_steering">
+            <pose relative_to="${prefix}_steering_joint">0 0 0 0 0 0</pose>
+            <inertial>
+                <pose>0 0 0.055 0 0 0</pose>
+                <xmacro_block name="inertia_box" m="0.45" x="0.07" y="0.07" z="0.05"/>
+            </inertial>
+            <visual name="steering_motor">
+                <pose>0 0 0.075 0 0 0</pose>
+                <xmacro_block name="geometry_cylinder" r="0.036" l="0.042"/>
+                <material><ambient>0.2 0.22 0.25 1</ambient><diffuse>0.25 0.28 0.32 1</diffuse></material>
+            </visual>
+            <visual name="fork">
+                <pose>0 0.020 0.030 0 0 0</pose>
+                <xmacro_block name="geometry_box" x="0.032" y="0.008" z="0.075"/>
+                <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+            </visual>
+        </link>
+        <joint name="${prefix}_wheel_joint" type="revolute">
+            <parent>${prefix}_steering</parent>
+            <child>${prefix}_wheel</child>
+            <axis>
+                <xyz>0 1 0</xyz>
+                <!-- M3508 + 13.72:1 gearbox (origin_2026_autosentry): peak wheel torque ~4.2 N*m, max speed ~75 rad/s -->
+                <limit><lower>-1e16</lower><upper>1e16</upper><effort>4.2</effort><velocity>75.0</velocity></limit>
+                <dynamics><damping>0.05</damping></dynamics>
+            </axis>
+        </joint>
+        <link name="${prefix}_wheel">
+            <pose relative_to="${prefix}_steering">0 0 0 0 0 0</pose>
+            <inertial>
+                <pose>0 0 0 1.5707963267948966 0 0</pose>
+                <xmacro_block name="inertia_cylinder" m="0.4" r="0.060" l="0.024"/>
+            </inertial>
+            <visual name="tire">
+                <pose>0 0 0 1.5707963267948966 0 0</pose>
+                <xmacro_block name="geometry_cylinder" r="0.060" l="0.024"/>
+                <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material>
+            </visual>
+            <visual name="hub">
+                <pose>0 0 0 1.5707963267948966 0 0</pose>
+                <xmacro_block name="geometry_cylinder" r="0.030" l="0.026"/>
+                <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material>
+            </visual>
+            <collision name="tire">
+                <pose>0 0 0 1.5707963267948966 0 0</pose>
+                <xmacro_block name="geometry_cylinder" r="0.060" l="0.024"/>
+                <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
+            </collision>
+        </link>
+    </xmacro_define_block>
+</sdf>

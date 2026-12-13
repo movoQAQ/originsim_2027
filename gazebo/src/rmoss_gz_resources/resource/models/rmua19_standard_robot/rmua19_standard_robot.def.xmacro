@@ -1,0 +1,213 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+    <!--include defination-->
+    <xmacro_include uri="model://rm21_armor_module/rm21_armor_module.def.xmacro" />
+    <xmacro_include uri="model://rm21_light_indicator_module/rm21_light_indicator_module.def.xmacro" />
+    <xmacro_include uri="model://rm21_speed_monitor_module/rm21_speed_monitor_module.def.xmacro" />
+    <xmacro_include uri="model://rmua19_standard_robot/swerve_wheel.def.xmacro" />
+    <!--macro
+    defination: rmua19_standard_robot-->
+    <xmacro_define_block name="rmua19_standard_robot" params="sticker_type">
+
+
+        <!-- aft_mapped->chassis -->
+        <!-- gimbal_yaw->aft_mapped -->
+
+
+        <!-- TF tree: aft_mapped (root) -> base_link (big-yaw turret, ground level) -> base_footprint & chassis -->
+        <link name="base_link">
+            <pose relative_to="aft_to_base_link">0 0 0 0 0 0</pose>
+            <!-- Physical big-yaw (DM6006) turret assembly inertia centered on Z rotation axis -->
+            <inertial>
+                <pose>0 0 0.145 0 0 0</pose>
+                <xmacro_block name="inertia_cylinder" m="1.5" r="0.08" l="0.12" />
+            </inertial>
+            <!-- Visual-only big-yaw turret column & dual-LiDAR mount bracket (no collision, per sim config) -->
+            <visual name="big_yaw_motor_ring">
+                <pose>0 0 0.125 0 0 0</pose>
+                <geometry>
+                    <cylinder>
+                        <radius>0.048</radius>
+                        <length>0.070</length>
+                    </cylinder>
+                </geometry>
+                <material><ambient>0.18 0.20 0.24 1</ambient><diffuse>0.25 0.28 0.34 1</diffuse></material>
+            </visual>
+            <visual name="big_yaw_turret_plate">
+                <pose>0.02 0.02 0.175 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.16 0.36 0.014</size>
+                    </box>
+                </geometry>
+                <material><ambient>0.22 0.26 0.32 1</ambient><diffuse>0.30 0.35 0.42 1</diffuse></material>
+            </visual>
+            <visual name="big_yaw_front_pointer">
+                <pose>0.115 0.0 0.182 0 0 0</pose>
+                <geometry>
+                    <box>
+                        <size>0.06 0.018 0.012</size>
+                    </box>
+                </geometry>
+                <material><ambient>0.85 0.20 0.15 1</ambient><diffuse>0.95 0.25 0.18 1</diffuse></material>
+            </visual>
+        </link>
+
+        <joint name="aft_to_base_link" type="fixed">
+            <!-- Matches Adaptive-LIO fusion_aft_to_base_xyzrpy: [0.00292, -0.18463, -0.22094, 0, 0, 0] -->
+            <!-- base_link sits at ground level so tilted MID-360 top edge is ~250mm above ground -->
+            <pose relative_to="aft_mapped">0.00292 -0.18463 -0.22094 0 0 0</pose>
+            <parent>aft_mapped</parent>
+            <child>base_link</child>
+        </joint>
+
+        <link name="base_footprint">
+            <pose relative_to="base_footprint_joint">0 0 0 0 0 0</pose>
+        </link>
+
+        <joint name="base_footprint_joint" type="fixed">
+            <pose relative_to="base_link">0 0 0 0 0 0</pose>
+            <parent>base_link</parent>
+            <child>base_footprint</child>
+        </joint>
+
+        <!--chassis (origin at wheel axle height z=+0.060m above ground/base_link)-->
+        <link name="chassis" >
+            <pose relative_to="gimbal_yaw_joint">0 0 0 0 0 0</pose>
+            <inertial>
+                <!-- Low CG just above wheel axle (z=+0.025m => 85mm above ground), 3D inertia for stability -->
+                <pose>0 0 0.025 0 0 0</pose>
+                <xmacro_block name="inertia_box" m="25.0" x="0.42" y="0.42" z="0.12" />
+            </inertial>
+            <visual name="base_link_visual">
+                <!-- Chassis deck just above wheel center (67.5mm..92.5mm above ground) -->
+                <pose>0 0 0.020 0 0 0</pose>
+                <xmacro_block name="geometry_box" x="0.42" y="0.42" z="0.025"/>
+                <material><ambient>0.3 0.35 0.4 1</ambient><diffuse>0.3 0.35 0.4 1</diffuse></material>
+            </visual>
+            <collision name="base_link_base_collision">
+                <pose>0 0 0.020 0 0 0</pose>
+                <xmacro_block name="geometry_box" x="0.42" y="0.42" z="0.025"/>
+            </collision>
+            <sensor name="base_link_imu" type="imu" >
+                <always_on>1</always_on>
+                <update_rate>200</update_rate>
+            </sensor>
+        </link>
+        <!-- Steering centers form a 0.41 m square (origin_2026_autosentry MOTOR_DISTANCE_WIDTH/LENGTH = 0.41m) -->
+        <!--front_left wheel link and joint-->
+        <xmacro_block name="swerve_wheel" prefix="front_left" parent="chassis" pose="0.205 0.205 0 0 0 0" side="1"/>
+        <!--front_right wheel link and joint-->
+        <xmacro_block name="swerve_wheel" prefix="front_right" parent="chassis" pose="0.205 -0.205 0 0 0 0" side="-1"/>
+        <!--rear_left wheel link and joint-->
+        <xmacro_block name="swerve_wheel" prefix="rear_left" parent="chassis" pose="-0.205 0.205 0 0 0 0" side="1"/>
+        <!--rear_right wheel link and joint-->
+        <xmacro_block name="swerve_wheel" prefix="rear_right" parent="chassis" pose="-0.205 -0.205 0 0 0 0" side="-1"/>
+        <!--gimbal big-yaw revolute joint (DM6006, continuous Z rotation between big-yaw base_link and chassis)-->
+        <joint name="gimbal_yaw_joint" type="revolute">
+            <!-- wheel_radius=0.06m: wheel axle (chassis) is +0.06m above ground (base_link) -->
+            <pose relative_to="base_link">0 0 0.060 0 0 0</pose>
+            <parent>base_link</parent>
+            <child>chassis</child>
+            <axis>
+                <xyz>0 0 1</xyz>
+                <limit>
+                    <effort>11.0</effort>
+                    <velocity>10.0</velocity>
+                    <lower>-1e16</lower>
+                    <upper>1e16</upper>
+                </limit>
+                <dynamics>
+                    <damping>0.2</damping>
+                </dynamics>
+            </axis>
+        </joint>
+        <link name="aft_mapped" >
+            <!-- <pose relative_to="aft_mapped_joint">0 0 0 0 0 0</pose> -->
+            <inertial>
+                <pose>0.00292 -0.18463 -0.075 0 0 0</pose>
+                <xmacro_block name="inertia_cylinder"  m="0.2" r="0.05" l="0.08"/>
+            </inertial>
+            <!-- Leveled IMU in aft_mapped frame (matches livox_ros_driver2 extrinsic-compensated 173 IMU) -->
+            <sensor name="mid360_imu" type="imu">
+                <always_on>1</always_on>
+                <update_rate>200</update_rate>
+                <visualize>false</visualize>
+                <imu>
+                    <angular_velocity>
+                        <x><noise type="gaussian"><mean>0.0</mean><stddev>0.001</stddev></noise></x>
+                        <y><noise type="gaussian"><mean>0.0</mean><stddev>0.001</stddev></noise></y>
+                        <z><noise type="gaussian"><mean>0.0</mean><stddev>0.001</stddev></noise></z>
+                    </angular_velocity>
+                    <linear_acceleration>
+                        <x><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></x>
+                        <y><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></y>
+                        <z><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></z>
+                    </linear_acceleration>
+                </imu>
+            </sensor>
+            <!-- <visual name="visual">
+                <pose>0 0 -0.4 0 0 0</pose>
+                <xmacro_block name="geometry_mesh" uri="model://rmua19_standard_robot/meshes/gimbal_yaw.dae"/>
+            </visual> -->
+            <!-- <collision name="collision">
+                <pose>0 0 1.0885 0 0 0</pose>
+                <xmacro_block name="geometry_box" x="0.065" y="0.117" z="0.177"/>
+            </collision> -->
+        </link>
+        <!--gimbal pitch module-->
+        <!-- <joint name="gimbal_pitch_joint" type="revolute">
+            <pose relative_to='base_link'>0 0.004 -0.266 0 0 0</pose>
+            <parent>base_link</parent>
+            <child>gimbal_pitch</child>
+            <axis>
+                <xyz>0 1 0</xyz>
+                <limit>
+                    <effort>100</effort>
+                    <lower>${-3.14*0.25}</lower>
+                    <upper>${3.14*0.18}</upper>
+                    <velocity>50</velocity>
+                </limit>
+            </axis>
+        </joint> -->
+        <!-- <link name="gimbal_pitch" >
+            <pose relative_to="gimbal_pitch_joint">0 0 0 0 0 0</pose>
+            <inertial>
+                <pose>0.02 0 0 0 0 0</pose>
+                <xmacro_block name="inertia_box"  m="0.5" x="0.25" y="0.09" z="0.10" />
+            </inertial>
+            <visual name="visual">
+                <xmacro_block name="geometry_mesh" uri="model://rmua19_standard_robot/meshes/gimbal_pitch.dae"/>
+            </visual>
+            <collision name="collision_main">
+                <pose>0.015 0 0 0 0 0</pose>
+                <xmacro_block name="geometry_box"  x="0.1" y="0.0915" z="0.08"/>
+            </collision>
+            <collision name="collision_box">
+                <pose>-0.011 0 0.043 0 0 0</pose>
+                <xmacro_block name="geometry_box"  x="0.14801" y="0.07" z="0.065"/>
+            </collision>
+            <sensor name="gimbal_imu" type="imu" >
+                <always_on>1</always_on>
+                <update_rate>200</update_rate>
+            </sensor>
+        </link> -->
+        <!--for referee system -->
+        <!-- front armors -->
+        <!-- <xmacro_block name="small_armor_with_support" suffix="_0" parent="chassis"
+                sticker_type="${sticker_type}" pose="0.197 0 0.061 0 0 0"/> -->
+        <!-- left armors -->
+        <!-- <xmacro_block name="small_armor_with_support" suffix="_1" parent="chassis"
+                sticker_type="${sticker_type}" pose="0 0.116 0.061 0 0 1.5708"/> -->
+        <!--rear armors -->
+        <!-- <xmacro_block name="small_armor_with_support" suffix="_2" parent="chassis"
+                sticker_type="${sticker_type}" pose="-0.197 0 0.061 0 0 3.14"/> -->
+        <!--right armors -->
+        <!-- <xmacro_block name="small_armor_with_support" suffix="_3" parent="chassis"
+                sticker_type="${sticker_type}" pose="0 -0.116 0.061 0 0 -1.5708"/> -->
+        <!--light_indicator-->
+        <!-- <xmacro_block name="light_indicator" suffix="" parent="chassis" pose="-0.207 0 0.1 0 0 0"/> -->
+        <!--speed_monitor_17mm-->
+        <!-- <xmacro_block name="speed_monitor_17mm" suffix="" parent="gimbal_pitch" pose="0.07 0 0 0 0 0"/> -->
+    </xmacro_define_block>
+</sdf>

@@ -1,0 +1,75 @@
+world: "rmuc_2027"
+
+robots:
+
+  rmul_2024:
+    - name: "red_standard_robot1"
+      color: "red"
+      x_pose: "4.3"
+      y_pose: "3.35"
+      z_pose: "1.2"
+      yaw: "0.0"
+
+    # - name: "blue_standard_robot1"
+    #   color: "blue"
+    #   x_pose: "10.4"
+    #   y_pose: "4.35"
+    #   z_pose: "1.2"
+    #   yaw: "3.14"
+
+  rmuc_2024:
+    - name: "red_standard_robot1"
+      color: "red"
+      x_pose: "6.35"
+      y_pose: "7.6"
+      z_pose: "0.8"
+      yaw: "0.0"
+
+    # - name: "blue_standard_robot1"
+    #   color: "blue"
+    #   x_pose: "22.8"
+    #   y_pose: "7.6"
+    #   z_pose: "0.2"
+    #   yaw: "3.14"
+
+  rmul_2025:
+    - name: "red_standard_robot1"
+      color: "red"
+      x_pose: "-4.75"
+      y_pose: "2.3"
+      z_pose: "0.88"
+      yaw: "0.0"
+
+    # - name: "blue_standard_robot1"
+    #   color: "blue"
+    #   x_pose: "4.8"
+    #   y_pose: "-3.5"
+    #   z_pose: "0.28"
+    #   yaw: "3.14"
+
+  rmuc_2025: &rmuc_2025_robots
+    - name: "red_standard_robot1"
+      color: "red"
+      x_pose: "3.4"
+      y_pose: "9.5"
+      z_pose: "0.88"
+      yaw: "0.0"
+
+    # - name: "blue_standard_robot1"
+    #   color: "blue"
+    #   x_pose: "25.6"
+    #   y_pose: "6.45"
+    #   z_pose: "0.28"
+    #   yaw: "3.14"
+
+  # Share the exact rmuc_2025 robot configuration, including spawn pose.
+  rmuc_2026: *rmuc_2025_robots
+  # Spawn just above all four tire contacts; base_link is at ground level, aft_mapped is +0.22094 m above ground.
+  # Nominal settled aft_mapped z = 0.20 (floor) + 0.22094 = 0.42094 m (tilted MID-360 top edge ~250 mm above floor).
+  rmuc_2027:
+    - name: "red_standard_robot1"
+      color: "red"
+      x_pose: "3.4"
+      y_pose: "9.5"
+      z_pose: "0.44"
+      yaw: "0.0"

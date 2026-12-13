@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+
+    <!--include defination-->
+    <xmacro_include uri="model://rplidar_a2/model.sdf.xmacro" />
+    <xmacro_include uri="model://mid360/model.sdf.xmacro" />
+    <xmacro_include uri="model://industrial_camera/model.sdf.xmacro" />
+    <xmacro_include uri="model://rmua19_standard_robot/rmua19_standard_robot.def.xmacro" />
+    <!--property defination-->
+    <xmacro_define_value name="global_initial_color" value="none" />
+    <xmacro_define_value name="global_armor_sticker_type" value="num3" />
+    <!--pb2025_sentry_robot model-->                                    
+    <model name="pb2025_sentry_robot" canonical_link="aft_mapped">
+    <!-- <model name="a"> -->
+
+        <pose>0 0 -0.22094 0 0 0</pose>
+        <xmacro_block name="rmua19_standard_robot" sticker_type="${global_armor_sticker_type}"/>
+        <!--rplidar a2-->
+        <!-- <xmacro_block name="rplidar_a2" prefix="front_" parent="base_link" pose="0.155 0 0.1 0 0 0" update_rate="10" samples="400" visualize="true"/> -->
+        <!--dual livox mid360 (matching dual MID-360 mixed_HAP_MID360_config.json extrinsics)-->
+        <!-- Main LiDAR (192.168.1.173, direct left in base_link): roll=-45 deg, pitch=0, yaw=2.19 deg, xyz=(0, 0, 0) in aft_mapped -->
+        <xmacro_block name="livox_frame" prefix="" parent="aft_mapped" pose="0.0 0.0 0.0 -0.7853981634 0.0 0.0382227106" update_rate="10" samples="625"/>
+        <!-- Aux LiDAR (192.168.1.160, front-right with yaw in base_link): roll=+45 deg, pitch=0, yaw=40.11 deg, xyz=(0.092, -0.333, 0) in aft_mapped -->
+        <xmacro_block name="livox_frame" prefix="aux_" parent="aft_mapped" pose="0.092 -0.333 0.0 0.7853981634 0.0 0.7000515630" update_rate="10" samples="625"/>
+        <!--industrial camera-->
+        <!-- <xmacro_block name="industrial_camera" prefix="front_" parent="gimbal_pitch" pose="0.1 0 0.045 0 0 0" update_rate="30" horizontal_fov="1" width="1920" height="1080"/> -->
+
+        <!--plugins-->
+        <!-- https://github.com/gazebosim/gz-sim/blob/ign-gazebo6/src/systems -->
+
+        <!--plugin for joint state sensor-->
+        <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        </plugin>
+
+        <!--plugin for light bar-->
+        <!-- <plugin filename="LightBarController" name="gz::sim::systems::LightBarController">
+            <controller_name>color</controller_name>
+            <link_visual>armor_0/light_bar_visual</link_visual>
+            <link_visual>armor_1/light_bar_visual</link_visual>
+            <link_visual>armor_2/light_bar_visual</link_visual>
+            <link_visual>armor_3/light_bar_visual</link_visual>
+            <link_visual>light_indicator/light_bar_visual</link_visual>
+            <link_visual>speed_monitor/light_bar_visual</link_visual>
+            <initial_color>${global_initial_color}</initial_color>
+        </plugin> -->
+
+        <!--plugin for chassis control (matched to origin_2026_autosentry Chassis_Task.h)-->
+        <plugin filename="SwerveDrive" name="gz::sim::systems::SwerveDrive">
+            <!-- 云台转 -->
+            <chassis_link>chassis</chassis_link>
+            <!-- 小陀螺 -->
+            <!-- <chassis_link>aft_mapped</chassis_link>  -->
+            <front_left_joint>front_left_wheel_joint</front_left_joint>
+            <front_right_joint>front_right_wheel_joint</front_right_joint>
+            <rear_left_joint>rear_left_wheel_joint</rear_left_joint>
+            <rear_right_joint>rear_right_wheel_joint</rear_right_joint>
+            <wheel_radius>0.06</wheel_radius>
+            <wheelbase>0.41</wheelbase>
+            <track_width>0.41</track_width>
+            <wheel_acceleration>55.0</wheel_acceleration>
+            <steering_gain>10.0</steering_gain>
+            <steering_velocity>12.0</steering_velocity>
+            <steering_acceleration>40.0</steering_acceleration>
+            <topic>/cmd_vel</topic>
+            <odom_topic>/odometry</odom_topic>
+            <odom_publish_frequency>50.0</odom_publish_frequency>
+            <command_timeout>0.5</command_timeout>
+        </plugin>
+
+        <!-- plugin for odom publisher
+        <plugin filename="MecanumDrive2" name="gz::sim::systems::MecanumDrive2">
+            <base_link>base_link</base_link>
+            <front_left_joint>front_left_wheel_joint</front_left_joint>
+            <front_right_joint>front_right_wheel_joint</front_right_joint>
+            <rear_left_joint>rear_left_wheel_joint</rear_left_joint>
+            <rear_right_joint>rear_right_wheel_joint</rear_right_joint>
+        </plugin> -->
+        
+        <!--plugin for big-yaw (DM6006) gimbal control (force-controlled velocity PID avoids 1ms kinematic step impulses on eccentric IMU)-->
+        <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+            <joint_name>gimbal_yaw_joint</joint_name>
+            <use_force_commands>true</use_force_commands>
+            <p_gain>2.0</p_gain>
+            <i_gain>0.5</i_gain>
+            <d_gain>0.0</d_gain>
+            <i_min>-0.5</i_min>
+            <i_max>0.5</i_max>
+            <cmd_min>-11.0</cmd_min>
+            <cmd_max>11.0</cmd_max>
+        </plugin>
+
+        <!-- <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+            <joint_name>gimbal_pitch_joint</joint_name>
+            <use_force_commands>false</use_force_commands>
+            <p_gain>1</p_gain>
+            <i_gain>0.01</i_gain>
+
+        </plugin> -->
+
+        <!--plugin for shooter-->
+        <!-- <plugin filename="ProjectileShooter" name="gz::sim::systems::ProjectileShooter">
+            <shooter_link>speed_monitor</shooter_link>
+            <shooter_offset>0.15 0 0 0 0 0</shooter_offset>
+            <shooter_name>small_shooter</shooter_name>
+            <projectile_velocity>20</projectile_velocity>
+            <projectile_uri>model://rm_projectile_17mm</projectile_uri>
+        </plugin> -->
+    </model>
+</sdf>

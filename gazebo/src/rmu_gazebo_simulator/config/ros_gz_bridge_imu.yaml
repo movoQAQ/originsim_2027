@@ -1,0 +1,8 @@
+# Dedicated bridge for 200 Hz MID-360 IMU so heavy PointCloud2 bridging never causes IMU gaps.
+- ros_topic_name: "/livox/imu"
+  gz_topic_name: "/world/default/model/<robot_name>/link/aft_mapped/sensor/mid360_imu/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: "GZ_TO_ROS"
+  subscriber_queue: 1000
+  publisher_queue: 1000
