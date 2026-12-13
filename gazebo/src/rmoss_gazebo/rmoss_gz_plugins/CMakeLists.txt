@@ -40,8 +40,12 @@ target_link_libraries(LightBarController
 add_library(SwerveDrive SHARED plugins/swerve_drive/SwerveDrive.cc)
 target_link_libraries(SwerveDrive gz-sim8::gz-sim8)
 
+# Lightweight kinematic shuttling obstacle for dynamic avoidance tests
+add_library(ShuttleObstacle SHARED plugins/shuttle_obstacle/ShuttleObstacle.cc)
+target_link_libraries(ShuttleObstacle gz-sim8::gz-sim8)
+
 # Install plugins
-install(TARGETS MecanumDrive2 SwerveDrive ProjectileShooter LightBarController
+install(TARGETS MecanumDrive2 SwerveDrive ShuttleObstacle ProjectileShooter LightBarController
     DESTINATION plugins
 )
 

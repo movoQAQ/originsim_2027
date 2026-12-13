@@ -137,5 +137,90 @@
         </visual>
       </link>
     </model>
+
+    <!-- Dynamic obstacle test scene (2x D=500mm H=500mm cylinders shuttling at 1.0 m/s) -->
+    <!-- Cylinder 1: Point 1 (5.2, 5.8, 0.45) <-> Point 2 (5.2, 9.0, 0.45) -->
+    <model name="dynamic_cylinder_1">
+      <pose>5.2 5.8 0.45 0 0 0</pose>
+      <link name="body">
+        <kinematic>true</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>5.0</mass>
+          <inertia>
+            <ixx>0.182</ixx><iyy>0.182</iyy><izz>0.156</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.85 0.20 0.15 1</ambient>
+            <diffuse>0.95 0.25 0.18 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>5.2 5.8 0.45</point_a>
+        <point_b>5.2 9.0 0.45</point_b>
+        <speed>1.0</speed>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 2: Point 3 (4.8, 9.75, 0.45) <-> Point 4 (8.8, 9.75, 0.45) -->
+    <model name="dynamic_cylinder_2">
+      <pose>4.8 9.75 0.45 0 0 0</pose>
+      <link name="body">
+        <kinematic>true</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>5.0</mass>
+          <inertia>
+            <ixx>0.182</ixx><iyy>0.182</iyy><izz>0.156</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.45 0.90 1</ambient>
+            <diffuse>0.20 0.55 0.98 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>4.8 9.75 0.45</point_a>
+        <point_b>8.8 9.75 0.45</point_b>
+        <speed>1.0</speed>
+      </plugin>
+    </model>
   </world>
 </sdf>

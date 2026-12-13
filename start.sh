@@ -155,6 +155,7 @@ if not ready[0]:
 PY
 start_process bringup nav ros2 launch bringup startup.launch.py
 start_process navigation nav ros2 launch nav_executor navigation_launch.py
+start_process root nav ros2 run dec_tree root_simple
 start_process referee gazebo ros2 run referee_pub referee_sub.py
 
 echo "启动流程已执行；按 Ctrl+C 停止全部进程。"
