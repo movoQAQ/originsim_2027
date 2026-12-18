@@ -118,17 +118,34 @@ trap 'exit 143' TERM
 start_process() {
   local name="$1" workspace="$2"
   shift 2
+  : >"$LOG_DIR/$name.log"
   # 独立进程组便于退出时同时停止 launch 启动的所有子进程。
   setsid bash -c '
     set -e
+    export PYTHONUNBUFFERED=1
+    export RCUTILS_COLORIZED_OUTPUT=1
     cd "$1"
     source "$2"
     source install/setup.bash
     shift 2
+    if command -v stdbuf >/dev/null 2>&1; then
+      exec stdbuf -oL -eL "$@"
+    fi
     exec "$@"
   ' bash "$ROOT_DIR/$workspace" "$ROS_SETUP" "$@" >"$LOG_DIR/$name.log" 2>&1 &
   pids+=("$!")
   echo "$name 已启动，日志：$LOG_DIR/$name.log"
+}
+
+open_log_terminal() {
+  local title="$1" log_file="$2" geometry="$3"
+  [[ -n "${DISPLAY:-}" ]] || return 0
+  command -v gnome-terminal >/dev/null 2>&1 || return 0
+  (
+    eval "exec ${launch_lock_fd}>&-"
+    gnome-terminal --window --title="$title" --geometry="$geometry" -- \
+      bash -c 'tail -n +1 -f --pid="$1" "$2"' bash "$$" "$log_file"
+  ) >/dev/null 2>&1 || true
 }
 
 start_process simulation gazebo ros2 launch rmu_gazebo_simulator bringup_sim.launch.py
@@ -157,6 +174,10 @@ start_process bringup nav ros2 launch bringup startup.launch.py
 start_process navigation nav ros2 launch nav_executor navigation_launch.py
 start_process root nav ros2 run dec_tree root_simple
 start_process referee gazebo ros2 run referee_pub referee_sub.py
+
+open_log_terminal "bringup" "$LOG_DIR/bringup.log" "100x24+40+40"
+open_log_terminal "nav_executor" "$LOG_DIR/navigation.log" "100x24+40+540"
+open_log_terminal "dec_tree" "$LOG_DIR/root.log" "100x24+920+40"
 
 echo "启动流程已执行；按 Ctrl+C 停止全部进程。"
 set +e

@@ -42,8 +42,8 @@ Gazebo 通过 `gazebo/src/rm_interfaces` 软链接复用 `nav/src/serial/rm_inte
 
 | robot | 模型 | 点云 |
 | --- | --- | --- |
-| `omni`（默认） | Sentry250 四全向轮，保留 112 个被动滚子 | 单 MID360，俯仰 30°，10 Hz，625 × 32，IMU 200 Hz |
-| `swerve`（兼容 `swere`） | 原舵轮 | 原双 MID360 |
+| `omni` | Sentry250 四全向轮，保留 112 个被动滚子 | 单 MID360，俯仰 30°，10 Hz，625 × 32，IMU 200 Hz |
+| `swerve`（默认，兼容 `swere`） | 原舵轮 | 原双 MID360 |
 
 Sentry250 的原始 SDF 和网格在 `gazebo/src/rmu_gazebo_simulator/resource/models/sentry250/`。启动时 [prepare_omni.py](prepare_omni.py) 在当次日志目录生成带驱动和传感器的 SDF、导航 TF、桥接配置和单雷达 Adaptive-LIO 配置。点云从 `/livox/lidar/pointcloud` 转到 `/velodyne_points`，雷达光心按安装面上方 47 mm 计算。仿真使用 GPU 射线采样，未复现 Livox 非重复扫描时序。
 

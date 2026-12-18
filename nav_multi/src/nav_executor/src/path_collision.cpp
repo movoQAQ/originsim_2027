@@ -111,6 +111,26 @@ std::optional<double> findPathObstacle(const nav_msgs::msg::Path & path,
   return blocked_ahead;
 }
 
+bool nextConnectorBlocked(
+  const topology_global_planner::TopologyPlan & plan, size_t segment_index,
+  const map_server::MapView & grid, double radius)
+{
+  if (segment_index >= plan.segments.size() || segment_index + 1 >= plan.segments.size()) {
+    return false;
+  }
+  // 入口可能仍在 Region 内，按实际通行路径（含两端）判堵，不按障碍物所属区域。
+  const auto & next = plan.segments[segment_index + 1];
+  if (next.type != topology_global_planner::SegmentType::CONNECTOR) {return false;}
+  if (!pathIsClear(next.path, grid, radius)) {return true;}
+
+  // 平滑轨迹可在入口、出口截面横向偏移，FMM 仍会使用配置的通道端点。
+  nav_msgs::msg::Path endpoint;
+  endpoint.poses.push_back(next.wait_pose);
+  if (!pathIsClear(endpoint, grid, radius)) {return true;}
+  endpoint.poses.front() = next.exit_pose;
+  return !pathIsClear(endpoint, grid, radius);
+}
+
 bool pathIsClear(
   const nav_msgs::msg::Path & path, const map_server::MapView & grid, double radius)
 {

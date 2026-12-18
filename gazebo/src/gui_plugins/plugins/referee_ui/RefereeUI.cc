@@ -1,5 +1,9 @@
 #include <iostream>
+#include <gz/msgs/boolean.pb.h>
+#include <gz/msgs/entity.pb.h>
+#include <gz/msgs/entity_factory.pb.h>
 #include <gz/plugin/Register.hh>
+#include <sstream>
 #include <string>
 #include "RefereeUI.hh"
 #include <cstring>
@@ -91,6 +95,105 @@ void RefereeUI::LoadConfig(const tinyxml2::XMLElement *_pluginElem)
     shared_memory.unlock();
 
     this->lastValue = this->defaultValue;  // 初始化 lastValue
+
+    auto modelNameElem = _pluginElem->FirstChildElement("model_name");
+    auto boxPoseElem = _pluginElem->FirstChildElement("box_pose");
+    auto boxSizeElem = _pluginElem->FirstChildElement("box_size");
+    auto boxColorElem = _pluginElem->FirstChildElement("box_color");
+    auto worldNameElem = _pluginElem->FirstChildElement("world_name");
+
+    if (worldNameElem && worldNameElem->GetText())
+    {
+        this->worldName = worldNameElem->GetText();
+    }
+    if (boxColorElem && boxColorElem->GetText())
+    {
+        this->boxColor = boxColorElem->GetText();
+    }
+    if (modelNameElem && modelNameElem->GetText() &&
+        boxPoseElem && boxPoseElem->GetText() &&
+        boxSizeElem && boxSizeElem->GetText())
+    {
+        this->modelName = modelNameElem->GetText();
+        this->boxPose = boxPoseElem->GetText();
+        this->boxSize = boxSizeElem->GetText();
+        this->hasBoxObstacle = true;
+        this->boxSpawned = false;
+        if (this->defaultValue > 0)
+        {
+            this->syncBoxObstacle(true);
+        }
+    }
+}
+
+void RefereeUI::syncBoxObstacle(bool active)
+{
+    if (!this->hasBoxObstacle || active == this->boxSpawned)
+    {
+        return;
+    }
+
+    if (active)
+    {
+        std::ostringstream sdf;
+        sdf << "<sdf version='1.7'>"
+            << "<model name='" << this->modelName << "'>"
+            << "<static>true</static>"
+            << "<pose>" << this->boxPose << "</pose>"
+            << "<link name='link'>"
+            << "<collision name='collision'><geometry><box><size>"
+            << this->boxSize
+            << "</size></box></geometry></collision>"
+            << "<visual name='visual'><geometry><box><size>"
+            << this->boxSize
+            << "</size></box></geometry>"
+            << "<material>"
+            << "<ambient>" << this->boxColor << "</ambient>"
+            << "<diffuse>" << this->boxColor << "</diffuse>"
+            << "<specular>0.1 0.1 0.1 1</specular>"
+            << "</material></visual>"
+            << "</link>"
+            << "</model>"
+            << "</sdf>";
+
+        gz::msgs::EntityFactory req;
+        req.set_sdf(sdf.str());
+        req.set_allow_renaming(false);
+
+        const std::string service = "/world/" + this->worldName + "/create";
+        const std::string nameCopy = this->modelName;
+        std::function<void(const gz::msgs::Boolean &, const bool)> cb =
+            [nameCopy](const gz::msgs::Boolean &reply, const bool result)
+        {
+            if (!result || !reply.data())
+            {
+                std::cerr << "[RefereeUI] Failed to spawn blocker model: "
+                          << nameCopy << std::endl;
+            }
+        };
+        this->gzNode.Request(service, req, cb);
+        this->boxSpawned = true;
+    }
+    else
+    {
+        gz::msgs::Entity req;
+        req.set_name(this->modelName);
+        req.set_type(gz::msgs::Entity::MODEL);
+
+        const std::string service = "/world/" + this->worldName + "/remove";
+        const std::string nameCopy = this->modelName;
+        std::function<void(const gz::msgs::Boolean &, const bool)> cb =
+            [nameCopy](const gz::msgs::Boolean &reply, const bool result)
+        {
+            if (!result || !reply.data())
+            {
+                std::cerr << "[RefereeUI] Failed to remove blocker model: "
+                          << nameCopy << std::endl;
+            }
+        };
+        this->gzNode.Request(service, req, cb);
+        this->boxSpawned = false;
+    }
 }
 
 void RefereeUI::OnSlider(int _value)
@@ -101,6 +204,7 @@ void RefereeUI::OnSlider(int _value)
         memcpy(shared_memory.data(), &_value, sizeof(int));
         shared_memory.unlock();
     }
+    this->syncBoxObstacle(_value > 0);
 }
 
 
@@ -118,6 +222,7 @@ void RefereeUI::checkSharedMemory()
     {
         this->lastValue = currentValue;
         this->defaultValue = currentValue;
+        this->syncBoxObstacle(currentValue > 0);
         emit defaultValueChanged();
     }
 }

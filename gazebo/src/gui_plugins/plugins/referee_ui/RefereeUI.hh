@@ -20,6 +20,7 @@
 #include <string>
 #include <gz/gui/qt.h>
 #include <gz/gui/Plugin.hh>
+#include <gz/transport/Node.hh>
 #include <QSharedMemory>
 #include <QTimer>
 
@@ -60,6 +61,16 @@ namespace gz
       QSharedMemory shared_memory;
       int lastValue = -1;
       void checkSharedMemory();
+      void syncBoxObstacle(bool active);
+
+      bool hasBoxObstacle = false;
+      bool boxSpawned = false;
+      std::string worldName{"default"};
+      std::string modelName;
+      std::string boxPose;
+      std::string boxSize;
+      std::string boxColor{"0.90 0.55 0.10 1"};
+      gz::transport::Node gzNode;
     };
   }
 }

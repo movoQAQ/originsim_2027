@@ -288,6 +288,10 @@ public:
 private:
   uint64_t nextGeneration() {return ++next_generation_;}
   void resetProgress();
+  void saveRegionalPlan();
+  bool resetForReplan(bool reset_attempts);
+  std::optional<topology_global_planner::TopologyPlan> regional_plan_;
+  size_t regional_index_{0};
   double goal_tolerance_;
   Clock::duration retry_delay_;
   Clock::time_point retry_at_{};

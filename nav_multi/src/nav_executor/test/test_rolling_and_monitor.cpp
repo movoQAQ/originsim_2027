@@ -2,6 +2,7 @@
 #include "map_server/edt_2d.hpp"
 #include "map_server/map_view.hpp"
 #include "minco_controller/timed_trajectory.hpp"
+#include "nav_executor/path_collision.hpp"
 #include "nav_executor/route_monitor.hpp"
 #include "nav_executor/task_manager.hpp"
 
@@ -93,6 +94,71 @@ TEST(RollingAndMonitorTest, TaskManagerStageCommitAndSingleFlightCoalescing)
   tm.updateAvoidanceSide(-1, "R1", t0);
   EXPECT_EQ(tm.lockedAvoidanceSide(t0 + std::chrono::seconds(1)), -1);
   EXPECT_EQ(tm.lockedAvoidanceSide(t0 + std::chrono::seconds(3)), 0);
+}
+
+TEST(RollingAndMonitorTest, OnlyConnectorCollisionRequiresTopologySearch)
+{
+  auto plan = makeNormalPlan(1.0, 3.0, 2.0);
+  auto connector = makeNormalPlan(3.0, 5.0, 2.0).segments.front();
+  connector.type = topology_global_planner::SegmentType::CONNECTOR;
+  connector.wait_pose = makePose(3.0, 2.0);
+  connector.exit_pose = makePose(5.0, 2.0);
+  plan.segments.push_back(connector);
+  const map_server::GridGeometry g{140, 80, 0.05, 0.0, 0.0};
+  auto statics = std::make_shared<map_server::StaticMap>();
+  statics->geometry = g;
+  statics->occupancy = {g, std::vector<uint8_t>(g.size(), 0)};
+  const auto blocked = [&](int x) {
+      auto derived = std::make_shared<map_server::DerivedMaps>();
+      derived->geometry = g;
+      derived->fused_obstacles = statics->occupancy;
+      derived->fused_obstacles.data[40 * g.width + x] = 1;
+      derived->distance_field = map_server::preciseEdt(derived->fused_obstacles);
+      return nextConnectorBlocked(plan, 0, map_server::MapView(statics, derived), 0.2);
+    };
+  EXPECT_FALSE(blocked(40));  // 区域内路径
+  EXPECT_TRUE(blocked(59));   // 入口前一格，仍在区域内
+  EXPECT_TRUE(blocked(80));   // 通道内部
+  EXPECT_TRUE(blocked(100));  // 出口
+  for (auto & pose : plan.segments[1].path.poses) {
+    pose.pose.position.y += 0.4;
+  }
+  EXPECT_TRUE(blocked(60));   // 平滑轨迹偏移后，配置入口仍受阻
+  EXPECT_FALSE(blocked(80));  // 端点检查不应把两端连成额外的直线障碍检测段
+}
+
+TEST(RollingAndMonitorTest, StoppedReplanKeepsConnectorAcrossRetries)
+{
+  TaskManager tm;
+  auto now = TaskManager::Clock::now();
+  const auto start = makePose(1.0, 2.0);
+  ASSERT_TRUE(tm.setGoal(makePose(6.0, 2.0)));
+  auto req = tm.nextRequest(true, now, start, 0.5);
+  ASSERT_TRUE(req);
+  PlanningResult initial;
+  initial.identity = req->identity;
+  initial.plan = makeNormalPlan(1.0, 6.0, 2.0);
+  ASSERT_TRUE(tm.accept(initial, now));
+
+  ASSERT_TRUE(tm.routeInvalid({tm.identity(), ReplanReason::MPC_PREDICTED_COLLISION}, now));
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    now += std::chrono::seconds(3);
+    req = tm.nextRequest(true, now, start, 0.5);
+    ASSERT_TRUE(req);
+    ASSERT_EQ(req->scope, PlanningScope::REGIONAL_L2);
+    ASSERT_TRUE(req->base_plan);
+    EXPECT_EQ(req->base_plan->segments.at(req->base_segment_index).region_id, "R1");
+    PlanningResult failed;
+    failed.identity = req->identity;
+    failed.error = "Temporary obstruction";
+    failed.failure = PlanningFailure::GOAL_UNREACHABLE;
+    tm.accept(failed, now);
+  }
+  ASSERT_TRUE(tm.setGoal(makePose(7.0, 2.0)));
+  req = tm.nextRequest(true, now, start, 0.5);
+  ASSERT_TRUE(req);
+  EXPECT_EQ(req->scope, PlanningScope::GLOBAL_L1);
+  EXPECT_FALSE(req->base_plan);
 }
 
 TEST(RollingAndMonitorTest, RouteMonitorUsesTimedTrajectoryForSpacetimeIntersection)

@@ -138,17 +138,17 @@
       </link>
     </model>
 
-    <!-- Dynamic obstacle test scene (2x D=500mm H=500mm cylinders shuttling at 1.0 m/s) -->
-    <!-- Cylinder 1: Point 1 (5.2, 5.8, 0.45) <-> Point 2 (5.2, 9.0, 0.45) -->
+    <!-- Dynamic obstacles (8x D=500mm H=500mm physics-driven cylinders with fluctuating speed) -->
+    <!-- Cylinder 1 (Red, R1 West): (5.2, 5.8, 0.48) <-> (5.2, 9.0, 0.515) -->
     <model name="dynamic_cylinder_1">
-      <pose>5.2 5.8 0.45 0 0 0</pose>
+      <pose>5.2 5.8 0.48 0 0 0</pose>
       <link name="body">
-        <kinematic>true</kinematic>
+        <kinematic>false</kinematic>
         <gravity>false</gravity>
         <inertial>
-          <mass>5.0</mass>
+          <mass>500.0</mass>
           <inertia>
-            <ixx>0.182</ixx><iyy>0.182</iyy><izz>0.156</izz>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
             <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
           </inertia>
         </inertial>
@@ -159,6 +159,7 @@
               <length>0.5</length>
             </cylinder>
           </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
         </collision>
         <visual name="visual">
           <geometry>
@@ -175,22 +176,27 @@
         </visual>
       </link>
       <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
-        <point_a>5.2 5.8 0.45</point_a>
-        <point_b>5.2 9.0 0.45</point_b>
+        <point_a>5.2 5.8 0.48</point_a>
+        <point_b>5.2 9.0 0.515</point_b>
         <speed>1.0</speed>
+        <speed_variation>0.45</speed_variation>
+        <variation_freq>0.38</variation_freq>
+        <speed_variation2>0.20</speed_variation2>
+        <variation_freq2>0.17</variation_freq2>
+        <phase_offset>0.0</phase_offset>
       </plugin>
     </model>
 
-    <!-- Cylinder 2: Point 3 (4.8, 9.75, 0.45) <-> Point 4 (8.8, 9.75, 0.45) -->
+    <!-- Cylinder 2 (Blue, R1 Mid): (4.8, 9.75, 0.47) <-> (8.8, 9.75, 0.47) -->
     <model name="dynamic_cylinder_2">
-      <pose>4.8 9.75 0.45 0 0 0</pose>
+      <pose>4.8 9.75 0.47 0 0 0</pose>
       <link name="body">
-        <kinematic>true</kinematic>
+        <kinematic>false</kinematic>
         <gravity>false</gravity>
         <inertial>
-          <mass>5.0</mass>
+          <mass>500.0</mass>
           <inertia>
-            <ixx>0.182</ixx><iyy>0.182</iyy><izz>0.156</izz>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
             <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
           </inertia>
         </inertial>
@@ -201,6 +207,7 @@
               <length>0.5</length>
             </cylinder>
           </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
         </collision>
         <visual name="visual">
           <geometry>
@@ -217,9 +224,306 @@
         </visual>
       </link>
       <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
-        <point_a>4.8 9.75 0.45</point_a>
-        <point_b>8.8 9.75 0.45</point_b>
-        <speed>1.0</speed>
+        <point_a>4.8 9.75 0.47</point_a>
+        <point_b>8.8 9.75 0.47</point_b>
+        <speed>1.05</speed>
+        <speed_variation>0.50</speed_variation>
+        <variation_freq>0.31</variation_freq>
+        <speed_variation2>0.25</speed_variation2>
+        <variation_freq2>0.14</variation_freq2>
+        <phase_offset>1.3</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 3 (Red, R1 South / C3 Approach): (7.5, 5.2, 0.44) <-> (9.5, 5.2, 0.44) -->
+    <model name="dynamic_cylinder_3">
+      <pose>7.5 5.2 0.44 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.85 0.20 0.15 1</ambient>
+            <diffuse>0.95 0.25 0.18 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>7.5 5.2 0.44</point_a>
+        <point_b>9.5 5.2 0.44</point_b>
+        <speed>1.10</speed>
+        <speed_variation>0.55</speed_variation>
+        <variation_freq>0.43</variation_freq>
+        <speed_variation2>0.20</speed_variation2>
+        <variation_freq2>0.19</variation_freq2>
+        <phase_offset>2.1</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 4 (Blue, R1 North Corridor WP6->C2->WP7): (6.8, 14.3, 0.545) <-> (10.2, 14.3, 0.545) -->
+    <model name="dynamic_cylinder_4">
+      <pose>6.8 14.3 0.545 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.45 0.90 1</ambient>
+            <diffuse>0.20 0.55 0.98 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>6.8 14.3 0.545</point_a>
+        <point_b>10.2 14.3 0.545</point_b>
+        <speed>1.15</speed>
+        <speed_variation>0.45</speed_variation>
+        <variation_freq>0.41</variation_freq>
+        <speed_variation2>0.25</speed_variation2>
+        <variation_freq2>0.21</variation_freq2>
+        <phase_offset>3.4</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 5 (Red, R3 South Corridor C5->WP2): (18.2, 2.0, 0.365) <-> (18.2, 4.4, 0.42) -->
+    <model name="dynamic_cylinder_5">
+      <pose>18.2 2.0 0.365 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.85 0.20 0.15 1</ambient>
+            <diffuse>0.95 0.25 0.18 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>18.2 2.0 0.365</point_a>
+        <point_b>18.2 4.4 0.42</point_b>
+        <speed>1.00</speed>
+        <speed_variation>0.55</speed_variation>
+        <variation_freq>0.47</variation_freq>
+        <speed_variation2>0.20</speed_variation2>
+        <variation_freq2>0.18</variation_freq2>
+        <phase_offset>1.9</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 6 (Blue, R3 East Triangle Loop WP2->WP3): (20.9, 6.4, 0.475) -> (24.0, 6.4, 0.475) -> (22.4, 5.2, 0.475) -->
+    <model name="dynamic_cylinder_6">
+      <pose>20.9 6.4 0.475 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.45 0.90 1</ambient>
+            <diffuse>0.20 0.55 0.98 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <waypoint>20.9 6.4 0.475</waypoint>
+        <waypoint>24.0 6.4 0.475</waypoint>
+        <waypoint>22.4 5.2 0.475</waypoint>
+        <loop>true</loop>
+        <speed>1.20</speed>
+        <speed_variation>0.40</speed_variation>
+        <variation_freq>0.33</variation_freq>
+        <speed_variation2>0.30</speed_variation2>
+        <variation_freq2>0.15</variation_freq2>
+        <phase_offset>0.5</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 7 (Red, R3 North Corridor WP3->C4): (20.0, 10.4, 0.45) <-> (23.0, 10.4, 0.45) -->
+    <model name="dynamic_cylinder_7">
+      <pose>20.0 10.4 0.45 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.85 0.20 0.15 1</ambient>
+            <diffuse>0.95 0.25 0.18 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <point_a>20.0 10.4 0.45</point_a>
+        <point_b>23.0 10.4 0.45</point_b>
+        <speed>1.10</speed>
+        <speed_variation>0.50</speed_variation>
+        <variation_freq>0.39</variation_freq>
+        <speed_variation2>0.25</speed_variation2>
+        <variation_freq2>0.16</variation_freq2>
+        <phase_offset>2.7</phase_offset>
+      </plugin>
+    </model>
+
+    <!-- Cylinder 8 (Blue, R2 Central Triangle Loop WP4->WP5->WP6): (16.5, 9.8, 0.765) -> (16.5, 11.4, 0.725) -> (14.8, 11.4, 0.725) -->
+    <model name="dynamic_cylinder_8">
+      <pose>16.5 9.8 0.765 0 0 0</pose>
+      <link name="body">
+        <kinematic>false</kinematic>
+        <gravity>false</gravity>
+        <inertial>
+          <mass>500.0</mass>
+          <inertia>
+            <ixx>18.2</ixx><iyy>18.2</iyy><izz>15.6</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <surface><friction><ode><mu>0.15</mu><mu2>0.15</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.25</radius>
+              <length>0.5</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.15 0.45 0.90 1</ambient>
+            <diffuse>0.20 0.55 0.98 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+      <plugin filename="ShuttleObstacle" name="gz::sim::systems::ShuttleObstacle">
+        <waypoint>16.5 9.8 0.765</waypoint>
+        <waypoint>16.5 11.4 0.725</waypoint>
+        <waypoint>14.8 11.4 0.725</waypoint>
+        <loop>true</loop>
+        <speed>0.95</speed>
+        <speed_variation>0.50</speed_variation>
+        <variation_freq>0.44</variation_freq>
+        <speed_variation2>0.20</speed_variation2>
+        <variation_freq2>0.19</variation_freq2>
+        <phase_offset>1.1</phase_offset>
       </plugin>
     </model>
   </world>

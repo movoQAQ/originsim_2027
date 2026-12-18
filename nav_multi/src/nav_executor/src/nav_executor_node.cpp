@@ -414,36 +414,18 @@ public:
         bool used_regional_l2 = false;
         bool used_local_window = false;
         if (request.scope == PlanningScope::REGIONAL_L2 && request.base_plan) {
-          try {
+          const auto & base = *request.base_plan;
+          if (nextConnectorBlocked(base, request.base_segment_index, snapshot_, path_clearance_)) {
+            RCLCPP_INFO(get_logger(), "通道 %s 受阻，重新搜索 L1 拓扑",
+              base.segments[request.base_segment_index + 1].connector_id.c_str());
+            path = planner_->plan(start, request.goal, request.active_connector, timed_cancel);
+          } else {
             auto regional = planner_->planWithinRegion(
               *request.base_plan, request.base_segment_index, start, request.goal,
               request.regional_options, timed_cancel);
             path = std::move(regional.plan);
             used_regional_l2 = true;
             used_local_window = regional.used_local_window;
-          } catch (const topology_global_planner::grid::StartBlocked &) {
-            throw;
-          } catch (const PlanningException & e) {
-            if (e.failure == PlanningFailure::CANCELLED ||
-                e.failure == PlanningFailure::TIMEOUT ||
-                e.failure == PlanningFailure::MAP_UNAVAILABLE)
-            {
-              throw;
-            }
-            // L2 区域搜索无解时逐级升级至 L1 全局拓扑重选 Connector
-            RCLCPP_INFO(get_logger(), "L2 区域重规划无解，升级 L1 全局拓扑：%s", e.what());
-            path = planner_->plan(start, request.goal, request.active_connector, timed_cancel);
-          } catch (const topology_global_planner::PlanningError & e) {
-            if (e.kind == topology_global_planner::PlanningErrorKind::CANCELLED ||
-                e.kind == topology_global_planner::PlanningErrorKind::MAP_UNAVAILABLE)
-            {
-              throw;
-            }
-            RCLCPP_INFO(get_logger(), "L2 区域重规划无解，升级 L1 全局拓扑：%s", e.what());
-            path = planner_->plan(start, request.goal, request.active_connector, timed_cancel);
-          } catch (const std::exception & e) {
-            RCLCPP_INFO(get_logger(), "L2 区域重规划异常，升级 L1 全局拓扑：%s", e.what());
-            path = planner_->plan(start, request.goal, request.active_connector, timed_cancel);
           }
         } else {
           path = planner_->plan(start, request.goal, request.active_connector, timed_cancel);
@@ -883,6 +865,7 @@ public:
       const auto state_before_request = tasks_.state();
 
       if (auto request = tasks_.nextRequest(planning_ready, now, pose, connector_entry_clearance_)) {
+        request->regional_options = regional_options_;
         worker_->submit(std::move(*request));
         publishTask();
       } else if (tasks_.state() != state_before_request) {
@@ -908,7 +891,7 @@ public:
       
       [this](PlanIdentity identity, const std::string & error, ExecutionFailure kind) {
         if (kind == ExecutionFailure::MPC_PREDICTION_COLLISION) {
-          RCLCPP_WARN(get_logger(), "MPC 预测碰撞，触发全局重规划：%s", error.c_str());
+          RCLCPP_WARN(get_logger(), "MPC 预测碰撞，触发停车重规划：%s", error.c_str());
 
           ReplanEvent event;
           event.identity = identity;

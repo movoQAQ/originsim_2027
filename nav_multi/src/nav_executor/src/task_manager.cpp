@@ -61,7 +61,28 @@ bool TaskManager::setGoal(const geometry_msgs::msg::PoseStamped & goal)
 }
 
 
+void TaskManager::saveRegionalPlan()
+{
+  // 旧轨迹立即停用，只保留区域搜索的参考段及下游通道。重试期间沿用同一份参考。
+  if (segment_index_ >= plan_.segments.size()) {return;}
+  if (active_connector_ ||
+      plan_.segments[segment_index_].type != topology_global_planner::SegmentType::NORMAL)
+  {
+    return;
+  }
+  regional_index_ = segment_index_;
+  regional_plan_ = std::move(plan_);
+}
+
+
 bool TaskManager::replan(bool reset_attempts)
+{
+  regional_plan_.reset();
+  return resetForReplan(reset_attempts);
+}
+
+
+bool TaskManager::resetForReplan(bool reset_attempts)
 {
   if (!goal_) {
     return false;
@@ -90,6 +111,7 @@ void TaskManager::cancel()
   identity_.plan_generation = nextGeneration();
   cancelRollingReplan();
   resetAvoidanceSide();
+  regional_plan_.reset();
   goal_.reset();
   recovery_attempts_ = 0;
   planning_failures_ = 0;
@@ -192,6 +214,11 @@ std::optional<PlanningRequest> TaskManager::nextRequest(
   req.scope = PlanningScope::GLOBAL_L1;
   req.goal = *goal_;
   req.active_connector = active_connector_;
+  if (regional_plan_ && !active_connector_) {
+    req.scope = PlanningScope::REGIONAL_L2;
+    req.base_plan = regional_plan_;
+    req.base_segment_index = regional_index_;
+  }
   return req;
 }
 
@@ -330,6 +357,7 @@ bool TaskManager::accept(PlanningResult result, Clock::time_point now)
         : TaskState::FAILED;
     }
   } else {
+    regional_plan_.reset();
     plan_ = std::move(result.plan);
     resetProgress();
     double arc = 0.0;
@@ -391,6 +419,7 @@ bool TaskManager::executionFailed(
   }
   identity_.plan_generation = nextGeneration();
   cancelRollingReplan();
+  saveRegionalPlan();
   plan_ = {};
   resetProgress();
   error_ = error;
@@ -448,9 +477,10 @@ bool TaskManager::finishRecovery(PlanIdentity identity, bool success, const std:
 {
   if (!recoveryConfirmed(identity)) {return false;}
   if (!success) {return terminalFailure(identity, error);}
-  // 脱困允许退出原通道，重新由拓扑规划器判断区域和后续通行方向。
+  // 区域内脱困保留原路线，通道内脱困仍允许退出原通道。
+  saveRegionalPlan();
   active_connector_.reset();
-  replan();
+  resetForReplan(false);
   retry_at_ = now;
   return true;
 }
@@ -708,7 +738,8 @@ bool TaskManager::routeInvalid(const ReplanEvent & event, Clock::time_point now)
   }
 
   // 立即撤销路径并停车，冷却时间仅延迟新规划的调度
-  replan();
+  saveRegionalPlan();
+  resetForReplan(false);
   retry_at_ = std::max(now, next_route_plan_at_);
 
   if (event.reason == ReplanReason::MPC_PREDICTED_COLLISION) {

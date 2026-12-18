@@ -25,6 +25,7 @@ find_package(ament_cmake REQUIRED)
 # Find the Gazebo gui library
 find_package(gz-gui8 REQUIRED)
 find_package(gz-common5 REQUIRED)
+find_package(gz-msgs10 REQUIRED)
 find_package(gz-transport13 REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -55,6 +56,7 @@ target_link_libraries(RefereeUI
   ${Qt5Qml_LIBRARIES}
   ${Qt5Quick_LIBRARIES}
   ${Qt5QuickControls2_LIBRARIES}
+  gz-msgs10::gz-msgs10
   gz-transport13::gz-transport13
 )
 
