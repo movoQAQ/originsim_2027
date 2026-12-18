@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -42,20 +43,27 @@ def generate_launch_description():
         selected_world = config.get("world")
         robots = config["robots"].get(selected_world)
 
-    xmacro = XMLMacro4sdf()
-    xmacro.set_xml_file(robot_xmacro_path)
+    omni_dir = os.environ.get("ORIGINSIM_OMNI_DIR")
+    if omni_dir:
+        bridge_config = os.path.join(omni_dir, "bridge.yaml")
+    else:
+        xmacro = XMLMacro4sdf()
+        xmacro.set_xml_file(robot_xmacro_path)
 
     ld = LaunchDescription()
 
     for robot in robots:
-        # Generate SDF from xmacro
-        xmacro.generate({"global_initial_color": robot["color"]})
-        robot_xml = xmacro.to_string()
-
-        # Generate URDF from SDF
-        urdf_generator = UrdfGenerator()
-        urdf_generator.parse_from_sdf_string(robot_xml)
-        robot_urdf_xml = urdf_generator.to_string()
+        if omni_dir:
+            # Full Sentry250 SDF exceeds Linux's single-argument size limit.
+            model_args = ["-file", os.path.join(omni_dir, "omni.sdf")]
+            robot_urdf_xml = (Path(omni_dir) / "omni.urdf").read_text()
+        else:
+            xmacro.generate({"global_initial_color": robot["color"]})
+            robot_xml = xmacro.to_string()
+            model_args = ["-string", robot_xml]
+            urdf_generator = UrdfGenerator()
+            urdf_generator.parse_from_sdf_string(robot_xml)
+            robot_urdf_xml = urdf_generator.to_string()
 
         # replace the <robot_name> in the bridge config file
         aft_replace_ros_bridge_params = ReplaceString(
@@ -71,8 +79,7 @@ def generate_launch_description():
             package="ros_gz_sim",
             executable="create",
             arguments=[
-                "-string",
-                robot_xml,
+                *model_args,
                 "-name",
                 robot["name"],
                 "-allow_renaming",
@@ -92,7 +99,7 @@ def generate_launch_description():
             package="rmoss_gz_base",
             executable="rmua19_robot_base",
             # namespace=robot["name"],
-            parameters=[robot_config, {"robot_name": robot["name"]}],
+            parameters=[robot_config, {"robot_name": robot["name"], "omni": bool(omni_dir)}],
         )
 
         robot_state_publisher = Node(

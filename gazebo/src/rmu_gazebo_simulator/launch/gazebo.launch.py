@@ -80,6 +80,7 @@ def generate_launch_description():
         ],
     )
 
+    omni = bool(os.environ.get("ORIGINSIM_OMNI_DIR"))
     start_velodyne_convert_tool = Node(
         package="ign_sim_pointcloud_tool",
         executable="ign_sim_pointcloud_tool_node",
@@ -98,7 +99,7 @@ def generate_launch_description():
                 "scan_duration": 0.0005,
                 # Matches main MID360 (192.168.1.173) extrinsic into leveled aft_mapped
                 "extrinsic_xyz": [0.0, 0.0, 0.0],
-                "extrinsic_rpy_deg": [-45.0, 0.0, 2.19],
+                "extrinsic_rpy_deg": [0.0, 30.0, 0.0] if omni else [-45.0, 0.0, 2.19],
             }
         ],
     )
@@ -136,6 +137,7 @@ def generate_launch_description():
     ld.add_action(gazebo)
     ld.add_action(robot_gz_bridge)
     ld.add_action(start_velodyne_convert_tool)
-    ld.add_action(start_velodyne_convert_tool_aux)
+    if not omni:
+        ld.add_action(start_velodyne_convert_tool_aux)
 
     return ld

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>small_gicp_localization</name>
+  <version>1.0.0</version>
+  <description>Coarse-to-fine scan-to-map registration library</description>
+  <maintainer email="f021@todo.todo">f021</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>eigen</depend>
+  <depend>libpcl-all-dev</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

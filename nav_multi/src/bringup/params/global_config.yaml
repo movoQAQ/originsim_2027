@@ -1,0 +1,36 @@
+# Global configuration parameters for the robot system
+self_color: red
+use_fake_referee: false
+
+rviz: default_view.rviz
+map: rmuc_2027.yaml # 仿真地图（实车为 1212.yaml）
+
+# region_map 保留红蓝（区域语义图按半场划分，红蓝不对称）
+region_map:
+  red: 0804_red.yaml
+  blue: 0804_blue.yaml
+
+buff:
+  red:
+    x: -0.4451923370361328
+    y: 0.38812005519866943
+
+    # x: 1.6046158075332642
+    # y: 0.25920581817626953
+
+
+  blue:
+    x: 0.5124311447143555
+    y: -0.38190627098083496
+
+
+outpost:
+  red:
+    x: 3.071310043334961
+    y: 3.9313197135925293
+
+
+
+  blue:
+    x: -3.0422959327697754
+    y: -3.9134879112243652

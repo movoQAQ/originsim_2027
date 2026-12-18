@@ -57,13 +57,13 @@
             <wheel_radius>0.06</wheel_radius>
             <wheelbase>0.41</wheelbase>
             <track_width>0.41</track_width>
-            <wheel_acceleration>55.0</wheel_acceleration>
-            <steering_gain>10.0</steering_gain>
-            <steering_velocity>12.0</steering_velocity>
-            <steering_acceleration>40.0</steering_acceleration>
+            <wheel_acceleration>180.0</wheel_acceleration>
+            <steering_gain>25.0</steering_gain>
+            <steering_velocity>35.0</steering_velocity>
+            <steering_acceleration>250.0</steering_acceleration>
             <topic>/cmd_vel</topic>
             <odom_topic>/odometry</odom_topic>
-            <odom_publish_frequency>50.0</odom_publish_frequency>
+            <odom_publish_frequency>200.0</odom_publish_frequency>
             <command_timeout>0.5</command_timeout>
         </plugin>
 
@@ -80,13 +80,13 @@
         <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
             <joint_name>gimbal_yaw_joint</joint_name>
             <use_force_commands>true</use_force_commands>
-            <p_gain>2.0</p_gain>
-            <i_gain>0.5</i_gain>
+            <p_gain>15.0</p_gain>
+            <i_gain>30.0</i_gain>
             <d_gain>0.0</d_gain>
-            <i_min>-0.5</i_min>
-            <i_max>0.5</i_max>
-            <cmd_min>-11.0</cmd_min>
-            <cmd_max>11.0</cmd_max>
+            <i_min>-15.0</i_min>
+            <i_max>15.0</i_max>
+            <cmd_min>-40.0</cmd_min>
+            <cmd_max>40.0</cmd_max>
         </plugin>
 
         <!-- <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">

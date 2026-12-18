@@ -20,7 +20,7 @@
             <!-- Physical big-yaw (DM6006) turret assembly inertia centered on Z rotation axis -->
             <inertial>
                 <pose>0 0 0.145 0 0 0</pose>
-                <xmacro_block name="inertia_cylinder" m="1.5" r="0.08" l="0.12" />
+                <xmacro_block name="inertia_cylinder" m="2.5" r="0.08" l="0.12" />
             </inertial>
             <!-- Visual-only big-yaw turret column & dual-LiDAR mount bracket (no collision, per sim config) -->
             <visual name="big_yaw_motor_ring">
@@ -112,13 +112,13 @@
             <axis>
                 <xyz>0 0 1</xyz>
                 <limit>
-                    <effort>11.0</effort>
-                    <velocity>10.0</velocity>
+                    <effort>50.0</effort>
+                    <velocity>20.0</velocity>
                     <lower>-1e16</lower>
                     <upper>1e16</upper>
                 </limit>
                 <dynamics>
-                    <damping>0.2</damping>
+                    <damping>0.05</damping>
                 </dynamics>
             </axis>
         </joint>

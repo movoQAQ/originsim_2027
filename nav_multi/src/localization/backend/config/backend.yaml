@@ -1,0 +1,120 @@
+/**:
+  ros__parameters:
+    backend:
+      type: gtsam
+      fixed_lag_seconds: 15.0
+      keyframe:
+        distance: 0.2
+        rotation_deg: 5.0
+        max_interval: 0.5
+      odom_position_std: 0.05
+      odom_rotation_std: 0.025
+      innovation_limit: 30.0
+      huber: 2.5
+
+    # Frames and topics. Every input cloud is transformed to odom at its own timestamp,
+    # accumulated there, then transformed into the current base frame for registration.
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: aft_mapped
+    cloud_registered_topic: /livox/scan
+    localization_pose_topic: /initpose
+    aligned_cloud_topic: /small_gicp/aligned_cloud
+
+    # 0 uses all OpenMP threads. On a NUC, fixing this to physical-core count is often steadier.
+    num_threads: 4
+    num_neighbors: 20
+
+    # Coarse-to-fine map/source resolutions.
+    map_coarse_leaf_size: 0.50
+    map_fine_leaf_size: 0.20
+    source_coarse_leaf_size: 0.50
+    source_fine_leaf_size: 0.20
+    coarse_max_correspondence_distance: 2.0
+    fine_max_correspondence_distance: 0.50
+    coarse_max_iterations: 20
+    fine_max_iterations: 15
+    final_refine_iterations: 3
+    rotation_epsilon_deg: 0.05
+    translation_epsilon: 0.0005
+
+    # Cauchy robust kernel rejects moving objects and isolated map changes.
+    robust_kernel_width: 1.0
+
+    # Source accumulation improves geometry when a single scan is sparse.
+    # Use 1 if the input topic already publishes an accumulated/registered local cloud.
+    accumulation_frames: 3
+    max_raw_source_points: 200000
+    min_source_points: 100
+    min_target_points: 500
+
+    # Filters are evaluated in base_link_frame for scans and in map_frame for the PCD.
+    min_scan_range: 0.50
+    max_scan_range: 50.0
+    scan_min_z: -2.0
+    scan_max_z: 3.0
+    map_min_z: -2.0
+    map_max_z: 3.0
+
+    # Cached local target map. Set radius <= 0 to always use the full map.
+    local_map_radius: 25.0
+    local_map_z_half_extent: 5.0
+    local_map_recenter_distance: 5.0
+
+    # Wait for /initialpose, then match new scans at most at localization_frequency.
+    coarse_every_n: 10
+    localization_frequency: 5.0
+    publish_frequency: 30.0
+    tf_timeout: 0.10
+
+    # Optional yaw recovery around /initialpose. Set range to 180 for global yaw uncertainty.
+    yaw_search_range_deg: 30.0
+    yaw_search_step_deg: 10.0
+    yaw_search_top_k: 3
+    yaw_search_max_iterations: 8
+
+    # Ground robot constraint: xyz + yaw. Disable for a true 6-DoF platform.
+    use_4dof: true
+
+    # Acceptance gates use Euclidean nearest-neighbor RMSE in metres, not GICP Mahalanobis cost.
+    min_inlier_ratio: 0.25
+    max_fitness_rmse: 0.30
+    max_tracking_translation_correction: 2.0
+    max_tracking_rotation_correction_deg: 30.0
+    max_initial_translation_correction: 10.0
+    max_initial_rotation_correction_deg: 180.0
+    require_convergence: false
+
+    # 0 disables the Hessian condition gate. Enable only after recording a normal-scene baseline.
+    max_hessian_condition: 0.0
+    tracking_prior_std: 0.10  # odometry prediction position std (m) per update
+    # PoseStamped antenna position. Calibrate time, map origin and lever arm first.
+    uwb:
+      enabled: false  # true: field mode. Wait for a UWB position, then verify with GICP.
+      initialize: true  # false: use UWB only after manual initialization
+      min_baseline: 3.0
+      initial_body_z: 0.0
+      seed_timeout: 2.5
+      topic: /uwb_pose
+      frame: uwb
+      use_z: false
+      time_offset_seconds: 0.0
+      antenna_position_body: {x: 0.0, y: 0.0, z: 0.0}
+      zero_pose: {x: 0.0, y: 0.0, z: 0.0, yaw_deg: 0.0}
+      position_std_xy: 0.15
+      position_std_z: 0.30
+      max_age: 0.25
+      effective_rate_hz: 1.0
+      max_residual_m: 0.75
+    publish_aligned_cloud: false
+
+    # Integrated map->odom modifier. Do not launch modify_map_to_odom together with this node.
+    # Manual offsets are zeroed at accepted initialization.
+    enable_tf_modify: true
+    auto_initial_pose: false  # 仿真通过 launch 覆写为 true，自动用下方出生点 X/Y/Rotation 初始化
+    modify_shared_memory_key: direction
+    # rmuc_2027 Gazebo spawn pose (实车为 X=-10.398292617797852, Y=-0.8144226789474487)
+    X: 3.4
+    Y: 9.5
+    Rotation: 0.0
+

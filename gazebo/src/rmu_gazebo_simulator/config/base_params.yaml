@@ -3,6 +3,7 @@
     world_name: "default"
     chassis_controller:
       follow_yaw: false
+      spin_vel_comp_time: 0.0
       follow_yaw_pid:
         p: 0.1
         i: 0.0
@@ -12,14 +13,14 @@
         cmdmin: -1000.0
         cmdmax: 1000.0
     gimbal_controller:
-      # Big-yaw 0/1 mode (synced with Gazebo RefereeUI slider 'big_yaw_patrol' & /big_yaw_patrol topic)
-      # 0 = default at startup: aligned with chassis/fake_baselink forward (no rotation)
-      # 1 = manual toggle: periodic +90 deg / 1.5 s patrol
+      # Unified big-yaw 0/1 mode (synced with Gazebo RefereeUI slider 'big_yaw_patrol' & /big_yaw_patrol topic)
+      # 0 = follow mode (chassis aligns with big yaw forward, no spin or patrol)
+      # 1 = spin mode (chassis CCW spin + opposite CW periodic -90 deg / 1.5 s patrol synchronously)
       patrol_enabled: false
       patrol_step_deg: 90.0
       patrol_period_sec: 1.5
       patrol_shm_key: "big_yaw_patrol"
-      yaw_max_accel: 8.0
+      yaw_max_accel: 25.0
       pitch_pid:
         p: 10.0
         i: 0.1
@@ -29,11 +30,11 @@
         cmdmin: -1000.0
         cmdmax: 1000.0
       yaw_pid:
-        # Max angular speed 2.1 rad/s (~120 deg/s, matching BIG_YAW_MOTOR_NAV_ANGLE_PID_MAX_OUT)
-        p: 4.0
+        # Stiff closed-loop hold during chassis spin + critically damped patrol steps
+        p: 12.0
         i: 0.0
-        d: 0.1
-        imin: -0.2
-        imax: 0.2
-        cmdmin: -2.1
-        cmdmax: 2.1
+        d: 0.25
+        imin: -0.1
+        imax: 0.1
+        cmdmin: -2.5
+        cmdmax: 2.5

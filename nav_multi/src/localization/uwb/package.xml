@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>uwb</name>
+  <version>1.0.0</version>
+  <description>Timestamp checks and antenna track alignment for UWB positioning</description>
+  <maintainer email="f021@todo.todo">f021</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>eigen</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

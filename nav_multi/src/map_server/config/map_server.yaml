@@ -1,0 +1,103 @@
+map_server:
+  ros__parameters:
+    use_sim_time: true
+    global_frame: map
+    robot_base_frame: base_link_fake
+    footprint_frame: base_link
+    robot_radius: 0.15
+    footprint: ''
+    footprint_padding: 0.01
+    track_unknown_space: true
+    inflation_radius: 0.55
+    cost_scaling_factor: 5.0
+    safety_margin: 0.0  # 额外路径余量仍由原有规划/平滑配置施加，避免重复。
+    grid_margin_factor: 0.7071067811865476
+    update_frequency: 10.0
+    dynamic_obstacles_enabled: true
+    cloud_topic: /cloud_registered
+    static_pcd: "2026_12_03.pcd"
+    cloud_timeout: 0.5
+    tf_wait_timeout: 0.15
+    max_cloud_points: 200000
+    max_accumulated_points: 500000
+    accumulate_frames: 2
+    accumulate_duration: 0.12
+    roi:
+      min_radius: 0.4
+      max_radius: 8.0
+      min_z: 0.0
+      max_z: 0.5
+    voxel_size: 0.03
+    static_voxel_size: 0.05
+    static_distance_threshold: 0.2
+    sor:
+      neighbors: 12
+      stddev_multiplier: 2.0
+    min_density_per_m2: 400.0
+    component_connection_distance: 0.55
+    min_component_area: 0.0075
+    memory:
+      hit_rate: 5.0
+      decay_rate: 0.7
+      on_threshold: 0.6
+      off_threshold: 0.25
+      obstacle_timeout: 1.0
+      maximum_evidence_dt: 0.2
+    dbscan:
+      eps_m: 0.22
+      min_points: 8
+      min_extent_m: 0.12
+      max_extent_m: 1.4
+      min_height_m: 0.08
+      min_radius_m: 0.25
+      max_radius_m: 0.90
+      max_z_gap_m: 0.60
+    tracker:
+      enabled: true
+      association_gate_m: 0.65
+      association_speed_gain_s: 0.35
+      min_hits: 2
+      max_coast_s: 0.35
+      moving_speed_on_mps: 0.25
+      moving_speed_off_mps: 0.15
+      moving_displacement_m: 0.25
+      quasi_static_hold_s: 0.5
+      process_noise_accel: 4.0
+      measurement_noise_pos: 0.06
+      accel_decay_rate: 1.0
+      predict_accel_damping: 1.8
+      max_speed_mps: 6.0
+      max_accel_mps2: 4.5
+      uncertainty_rate_mps: 0.08
+      max_uncertainty_m: 0.45
+    velocity_field:
+      enabled: true
+      min_speed_mps: 0.20
+      forward_horizon_s: 1.4
+      max_forward_length_m: 2.6
+      core_margin_m: 0.25
+      back_margin_m: 0.30
+      lateral_margin_m: 0.45
+      lateral_speed_gain_s: 0.20
+      cost_weight: 8.0
+      delta_base_m: 0.35
+      delta_speed_gain_s: 0.25
+      max_delta_m: 1.0
+      viz_threshold: 0.02
+
+map_client:
+  ros__parameters:
+    use_sim_time: true
+    global_frame: map
+    robot_base_frame: base_link_fake
+    footprint_frame: base_link
+    robot_radius: 0.15
+    footprint: ''
+    footprint_padding: 0.01
+    track_unknown_space: true
+    inflation_radius: 0.55
+    cost_scaling_factor: 5.0
+    require_cloud: false  # 普通导航跟随生产端模式；开启动态障碍时由执行器自动要求点云。
+    require_radar: false
+    map_timeout: 1.0
+    transform_tolerance: 0.5

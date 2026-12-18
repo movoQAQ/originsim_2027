@@ -1,0 +1,53 @@
+relocalization_module:
+  # --- coarse-search switch ---
+  # true : 走 RingKey -> SC -> (Cart) -> GICP 完整流程 (默认)
+  # false: 跳过粗匹配,直接用下方 initial_pose 或 /initialpose 作为初值喂给 GICP
+  use_sc_coarse: true # 12_3whr: RingKey -> SC -> GICP 全局重定位
+
+  # 12_3whr: 全局重定位不用启动初值, 原 initial_pose 块已删除
+  # 需要人工初值时在 RViz 用 "2D Pose Estimate" 发 /initialpose
+
+  ringkey_top_k : 20  # KD-tree 取 topK
+  sc_top_k: 12     # SC 精匹配保留 topM
+  icp_top_k: 5 # 最后做 ICP 的候选数
+  use_cart_context: true
+  cart_weight: 0.20
+  min_candidate_separation: 10.0
+
+  sc_dist_thresh : 0.35 # SC 距离阈值（越小越像）
+  disable_sc_match: true # true: 不使用 SC/RingKey，直接 map_keyframes 候选 + ICP
+  icp_fitness_thresh : 0.40  # ICP fitness 阈值（越小越严格）
+
+  # --- ICP params ---
+  # 两段式 GICP:第一段宽阈值粗对齐,第二段窄阈值精修
+  icp_max_corr_dist : 2.0           # 第一段对应距离阈值(米)
+  icp_max_corr_dist_fine : 0.5      # 第二段精修对应距离阈值(米)
+  icp_max_iter : 30                 # 第一段最大迭代数
+  icp_max_iter_fine : 15            # 精修段最大迭代数
+  icp_max_iter_4dof_refine : 5      # use_4dof=true 时,4DoF 投影后再迭代次数(让 fitness 与最终位姿一致)
+  gicp_num_threads : 4
+  gicp_num_neighbors : 20
+
+  # --- pose constraints ---
+  use_4dof : true
+  gravity_align : true
+
+  # --- local submap ---
+  local_submap_kf_num : 10   # 取候选 keyframe 前后 N 帧拼子图
+  local_map_voxel_leaf : 0.5 # 子图体素降采样
+  query_voxel_leaf : 0.5     # query 云体素降采样
+
+  # --- index rebuild ---
+  rebuild_index_every_n : 50    # 新增 keyframe 累积到 N 再重建 KD-tree
+
+scantext:
+  num_ring: 20
+  num_sector: 60
+  max_radius: 80.0
+  use_scpp: true
+  scpp_search_ratio: 0.1
+  cart_x_unit: 5.0
+  cart_y_unit: 2.0
+  cart_x_max: 100.0
+  cart_y_max: 40.0
+    
