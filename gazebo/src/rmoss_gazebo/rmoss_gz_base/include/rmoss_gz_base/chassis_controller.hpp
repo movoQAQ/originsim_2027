@@ -15,6 +15,7 @@
 #ifndef RMOSS_GZ_BASE__CHASSIS_CONTROLLER_HPP_
 #define RMOSS_GZ_BASE__CHASSIS_CONTROLLER_HPP_
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -41,6 +42,24 @@ public:
 public:
   void set_chassis_pid(struct PidParam pid_param);
   void reset();
+  void set_big_yaw_patrol(bool enabled)
+  {
+    big_yaw_patrol_ = enabled;
+  }
+  void set_sim_time(double time)
+  {
+    sim_time_ = time;
+    has_sim_time_ = true;
+    // RMS^2 = bias^2 + amplitude^2/2. Keep the same direction (+Z CCW) throughout the cycle.
+    spin_rate_ = std::sqrt(47.0) + 2.0 * std::sin(M_PI * time);
+  }
+  void set_nav_mode(bool follow, bool stop, double time)
+  {
+    nav_until_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+    nav_follow_ = follow;
+    nav_stop_ = stop;
+    set_sim_time(time);
+  }
 
 private:
   void chassis_cb(const rmoss_interfaces::msg::ChassisCmd::SharedPtr msg);
@@ -56,12 +75,20 @@ private:
   Actuator<geometry_msgs::msg::Twist>::SharedPtr chassis_actuator_;
   Sensor<rmoss_interfaces::msg::Gimbal>::SharedPtr gimbal_encoder_;
   // target data
+  bool big_yaw_patrol_{false};
+  bool has_sim_time_{false};
+  double sim_time_{0};
+  double spin_vel_comp_time_{0.012};
+  bool nav_follow_{false};
+  bool nav_stop_{false};
+  double spin_rate_{std::sqrt(47.0)};
   double target_vx_{0};
   double target_vy_{0};
   double target_w_{0};
   geometry_msgs::msg::Twist target_vel_;
   // pid and pid parameter
-  double cur_yaw_{0};
+  std::atomic<double> cur_yaw_{0};
+  std::chrono::steady_clock::time_point nav_until_{};
   PidParam chassis_pid_param_;
   gz::math::PID chassis_pid_;
   // flag

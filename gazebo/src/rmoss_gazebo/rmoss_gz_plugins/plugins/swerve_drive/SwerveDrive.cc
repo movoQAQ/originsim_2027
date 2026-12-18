@@ -34,6 +34,7 @@ public:
       EntityComponentManager &ecm, EventManager &) override
   {
     Model model(entity);
+    omni = sdf->Get<bool>("omni", false).first;
     this->chassis = Link(model.LinkByName(ecm, sdf->Get<std::string>("chassis_link")));
     this->radius = sdf->Get<double>("wheel_radius", 0.0758).first;
     this->wheelbase = sdf->Get<double>("wheelbase", this->wheelbase).first;
@@ -69,6 +70,8 @@ public:
     {
       this->wheels[i] = model.JointByName(ecm,
           sdf->Get<std::string>(prefixes[i] + "_joint"));
+      if (omni && this->wheels[i] != kNullEntity)
+        continue;
       this->steering[i] = model.JointByName(ecm,
           sdf->Get<std::string>(prefixes[i] + "_steering_joint",
           prefixes[i] + "_steering_joint").first);
@@ -105,7 +108,7 @@ public:
       for (size_t i = 0; i < this->wheels.size(); ++i)
       {
         SetVelocity(ecm, this->wheels[i], 0);
-        SetVelocity(ecm, this->steering[i], 0);
+        if (!omni) SetVelocity(ecm, this->steering[i], 0);
       }
       return;
     }
@@ -131,6 +134,19 @@ public:
         [](double speed) { return std::abs(speed) < 1e-3; });
     for (size_t i = 0; i < this->wheels.size(); ++i)
     {
+      if (omni)
+      {
+        // Sentry250 drive axes point radially outward. Positive wheel
+        // rotation moves the hub along (axis_y, -axis_x) at ground contact.
+        const double x = (i < 2 ? 0.5 : -0.5) * wheelbase;
+        const double y = (i % 2 == 0 ? 0.5 : -0.5) * track;
+        const double r = std::hypot(x, y);
+        const double speed = ((y * command.linear().x() - x * command.linear().y()) / r
+            - r * command.angular().z()) / radius;
+        wheelSpeeds[i] = Slew(wheelSpeeds[i], speed, wheelAcceleration * dt);
+        SetVelocity(ecm, wheels[i], wheelSpeeds[i]);
+        continue;
+      }
       const auto *position = ecm.Component<components::JointPosition>(this->steering[i]);
       if (!position || position->Data().empty())
         continue;
@@ -141,6 +157,7 @@ public:
       const double vy = command.linear().y() + x * command.angular().z();
       double speed = std::hypot(vx, vy) / this->radius;
       double error = 0;
+      double steeringFeedforward = 0.0;
       if (speed * this->radius > 0.005)
       {
         error = std::remainder(std::atan2(vy, vx) - angle, 2 * pi);
@@ -151,6 +168,10 @@ public:
           speed = -speed;
         }
         this->headings[i] = angle + error;
+        // Analytical angular rate of target steering vector under steady world translation while spinning.
+        const double dvx = command.angular().z() * command.linear().y();
+        const double dvy = -command.angular().z() * command.linear().x();
+        steeringFeedforward = (vx * dvy - vy * dvx) / (vx * vx + vy * vy + 0.04);
       }
       else
       {
@@ -163,9 +184,10 @@ public:
         }
         error = std::remainder(this->headings[i] - angle, 2 * pi);
       }
-      const double steeringTarget = std::abs(error) < 0.002 ? 0 :
-          std::max(-this->steeringVelocity,
-          std::min(this->steeringVelocity, this->steeringGain * error));
+      const double rawSteeringTarget = steeringFeedforward +
+          (std::abs(error) < 0.002 ? 0.0 : this->steeringGain * error);
+      const double steeringTarget = std::max(-this->steeringVelocity,
+          std::min(this->steeringVelocity, rawSteeringTarget));
       this->steeringSpeeds[i] = Slew(this->steeringSpeeds[i], steeringTarget,
           this->steeringAcceleration * dt);
       SetVelocity(ecm, this->steering[i], this->steeringSpeeds[i]);
@@ -244,6 +266,7 @@ private:
   double wheelAcceleration{15.0}, steeringGain{6.0};
   double steeringVelocity{3.0}, steeringAcceleration{10.0};
   double odomPublishPeriod{0.02};
+  bool omni{false};
   bool ready{false}, pending{false}, hasLastOdomPub{false};
   std::string childFrame;
   std::mutex mutex;

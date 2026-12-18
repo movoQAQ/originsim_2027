@@ -1,0 +1,13 @@
+--- a/chassis_board/Chassis_Board/Tasks/Chassis_Task.c
++++ b/chassis_board/Chassis_Board/Tasks/Chassis_Task.c
+@@ -684,4 +684,8 @@
+ 			case NAV_ROTATE_NORMAL:
+-				// 常规导航模式，在rmuc下为零速陀螺，有时需要改为低速陀螺
+-				target_wz = ROTATE_WZ_MIN * RAD_PER_SEC_TO_RPM;
++				// 2 s period, 2 rad/s amplitude, RMS = sqrt(47 + 2) = 7 rad/s.
++				{
++					const TickType_t period = 2U * configTICK_RATE_HZ;
++					const fp32 phase = 2.0f * PI * (xTaskGetTickCount() % period) / period;
++					target_wz = (6.8556546f + 2.0f * arm_sin_f32(phase)) * RAD_PER_SEC_TO_RPM;
++				}
+ 				ramp_coeff = 0.05f;

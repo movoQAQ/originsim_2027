@@ -15,6 +15,8 @@
 #ifndef RMOSS_GZ_BASE__GIMBAL_CONTROLLER_HPP_
 #define RMOSS_GZ_BASE__GIMBAL_CONTROLLER_HPP_
 
+#include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -48,12 +50,28 @@ public:
   // void set_yaw_motor_limit(double min, double max) {}
   // void set_pitch_motor_limit(double min, double max) {}
   void reset();
+  void set_chassis_motion(double yaw, double rate, double sim_time = -1.0)
+  {
+    chassis_yaw_ = yaw;
+    chassis_rate_ = rate;
+    has_odom_ = true;
+    if (sim_time >= 0.0) {
+      sim_time_ = sim_time;
+    }
+  }
+  void set_patrol_mode_callback(std::function<void(int)> cb)
+  {
+    patrol_mode_cb_ = std::move(cb);
+  }
+  int patrol_mode() const { return patrol_mode_; }
+  void set_nav_mode(bool follow, double angle_deg);
 
 private:
   void gimbal_cb(const rmoss_interfaces::msg::GimbalCmd::SharedPtr msg);
   void patrol_mode_cb(const std_msgs::msg::Int32::SharedPtr msg);
   void apply_patrol_mode(int mode);
   void poll_patrol_shared_memory();
+  double current_patrol_time() const;
   void update();
   void gimbal_state_timer_cb();
 
@@ -71,17 +89,24 @@ private:
   // target data
   double target_pitch_{0};
   double target_yaw_{0};
-  double cur_pitch_{0};
-  double cur_yaw_{0};
+  std::atomic<double> cur_pitch_{0};
+  double chassis_yaw_{0};
+  double chassis_rate_{0};
+  bool has_odom_{false};
+  double sim_time_{-1.0};
+  bool nav_follow_{false};
+  bool aligned_target_{false};
+  std::atomic<double> cur_yaw_{0};
+  std::chrono::steady_clock::time_point nav_until_{};
   // pid and pid parameter
   PidParam picth_pid_param_;
   PidParam yaw_pid_param_;
   gz::math::PID picth_pid_;
   gz::math::PID yaw_pid_;
   std::chrono::nanoseconds pid_period_;
-  // big-yaw periodic patrol toggled by 0/1 (Gazebo RefereeUI QSharedMemory + /big_yaw_patrol topic)
-  // 0 = follow/align with chassis & fake_baselink forward (default, no rotation)
-  // 1 = periodic +90 deg / 1.5 s patrol
+  // Unified big-yaw mode toggled by 0/1 (Gazebo RefereeUI QSharedMemory + /big_yaw_patrol topic)
+  // 0 = follow mode (chassis follows big yaw, no rotation)
+  // 1 = spin mode (chassis CCW spin + opposite CW periodic patrol synchronously)
   int patrol_mode_{0};
   bool manual_override_{false};
   double patrol_step_rad_{1.5707963267948966};
@@ -89,10 +114,12 @@ private:
   std::string patrol_shm_key_{"big_yaw_patrol"};
   QSharedMemory patrol_shm_;
   std::chrono::steady_clock::time_point last_patrol_step_time_{};
+  double last_patrol_step_sim_time_{-1.0};
   std::chrono::steady_clock::time_point last_shm_poll_time_{};
   bool patrol_started_{false};
   double yaw_max_accel_{8.0};
   double last_yaw_cmd_{0.0};
+  std::function<void(int)> patrol_mode_cb_;
   // flag
   bool update_pid_flag_{true};
 };

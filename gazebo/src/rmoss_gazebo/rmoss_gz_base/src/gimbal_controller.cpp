@@ -62,7 +62,7 @@ GimbalController::GimbalController(
     std::bind(&GimbalController::patrol_mode_cb, this, std::placeholders::_1));
   RCLCPP_INFO(
     node_->get_logger(),
-    "Big-yaw patrol control ready (default=%d: 0=aligned/static, 1=+%.1f deg / %.2f s; GUI shm='%s', topic='/big_yaw_patrol')",
+    "Big-yaw control ready (default=%d: 0=follow/aligned, 1=spin + opposite patrol -%.1f deg / %.2f s; GUI shm='%s', topic='/big_yaw_patrol')",
     patrol_mode_, patrol_step_deg, patrol_period_sec_, patrol_shm_key_.c_str());
   // sensor callback
   gimbal_pos_sensor->add_callback(
@@ -90,6 +90,15 @@ GimbalController::GimbalController(
     std::bind(&GimbalController::gimbal_state_timer_cb, this));
 }
 
+double GimbalController::current_patrol_time() const
+{
+  if (has_odom_ && sim_time_ >= 0.0) {
+    return sim_time_;
+  }
+  return std::chrono::duration<double>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 void GimbalController::apply_patrol_mode(int mode)
 {
   const int normalized = (mode != 0) ? 1 : 0;
@@ -98,20 +107,28 @@ void GimbalController::apply_patrol_mode(int mode)
   }
   patrol_mode_ = normalized;
   manual_override_ = false;
+  if (patrol_mode_cb_) {
+    patrol_mode_cb_(patrol_mode_);
+  }
+  const bool nav = std::chrono::steady_clock::now() < nav_until_;
+  if (nav && nav_follow_) {
+    return;
+  }
+  const double current = cur_yaw_.load() - (has_odom_ ? chassis_yaw_ : 0.0);
   if (patrol_mode_ == 1) {
     patrol_started_ = true;
-    last_patrol_step_time_ = std::chrono::steady_clock::now();
-    target_yaw_ = cur_yaw_ - patrol_step_rad_;
-    RCLCPP_INFO(node_->get_logger(), "big_yaw_patrol -> 1 (periodic patrol enabled)");
+    last_patrol_step_sim_time_ = current_patrol_time();
+    // Patrol direction is -Z (CW), opposite to chassis CCW (+Z) spin; current = -theta_head.
+    target_yaw_ = std::remainder(current + patrol_step_rad_, 2.0 * M_PI);
+    RCLCPP_INFO(node_->get_logger(), "big_yaw_patrol -> 1 (spin + opposite CW patrol enabled)");
   } else {
     patrol_started_ = false;
-    // Align cleanly back to nearest 0 deg (mod 360 deg) matching chassis & fake_baselink forward
-    const double two_pi = 2.0 * M_PI;
-    target_yaw_ = std::round(cur_yaw_ / two_pi) * two_pi;
+    target_yaw_ = current;
+    yaw_pid_.Reset();
     RCLCPP_INFO(
       node_->get_logger(),
-      "big_yaw_patrol -> 0 (aligned/follow mode, returning to %.1f deg)",
-      target_yaw_ * 180.0 / M_PI);
+      "big_yaw_patrol -> 0 (follow mode enabled, holding heading %.1f deg)",
+      -target_yaw_ * 180.0 / M_PI);
   }
 }
 
@@ -145,19 +162,51 @@ void GimbalController::poll_patrol_shared_memory()
   apply_patrol_mode(val);
 }
 
+void GimbalController::set_nav_mode(bool follow, double angle_deg)
+{
+  const auto now = std::chrono::steady_clock::now();
+  // Joint = chassis - head. Use negative world head yaw for the joint PID.
+  const double current = cur_yaw_.load() - (has_odom_ ? chassis_yaw_ : 0.0);
+  if (now >= nav_until_ || follow != nav_follow_) {
+    target_yaw_ = current;
+    last_yaw_cmd_ = 0;
+    aligned_target_ = false;
+    patrol_started_ = false;
+    yaw_pid_.Reset();
+  }
+  nav_until_ = now + std::chrono::milliseconds(300);
+  nav_follow_ = follow;
+  // 500 is the serial stop-spin sentinel. Latch the first real correction only.
+  if (follow && angle_deg == 500.0) {
+    aligned_target_ = false;
+  } else if (follow && !aligned_target_) {
+    target_yaw_ = current - angle_deg * M_PI / 180.0;
+    aligned_target_ = true;
+  }
+}
+
 void GimbalController::update()
 {
+  const bool nav = std::chrono::steady_clock::now() < nav_until_;
+  const double current = cur_yaw_.load() - (has_odom_ ? chassis_yaw_ : 0.0);
+  if (!nav && nav_until_ != std::chrono::steady_clock::time_point{}) {
+    nav_until_ = {};
+    nav_follow_ = false;
+    aligned_target_ = false;
+    target_yaw_ = current;
+    yaw_pid_.Reset();
+  }
   poll_patrol_shared_memory();
 
-  if (!manual_override_ && patrol_mode_ == 1) {
-    const auto now = std::chrono::steady_clock::now();
-    if (!patrol_started_) {
+  if ((!nav || !nav_follow_) && !manual_override_ && patrol_mode_ == 1) {
+    const double now_sec = current_patrol_time();
+    if (!patrol_started_ || now_sec < last_patrol_step_sim_time_) {
       patrol_started_ = true;
-      last_patrol_step_time_ = now;
-      target_yaw_ = cur_yaw_ - patrol_step_rad_;
-    } else if (std::chrono::duration<double>(now - last_patrol_step_time_).count() >= patrol_period_sec_) {
-      last_patrol_step_time_ = now;
-      target_yaw_ = cur_yaw_ - patrol_step_rad_;
+      last_patrol_step_sim_time_ = now_sec;
+      target_yaw_ = std::remainder(current + patrol_step_rad_, 2.0 * M_PI);
+    } else if (now_sec - last_patrol_step_sim_time_ >= patrol_period_sec_) {
+      last_patrol_step_sim_time_ = now_sec;
+      target_yaw_ = std::remainder(target_yaw_ + patrol_step_rad_, 2.0 * M_PI);
     }
   }
 
@@ -166,7 +215,7 @@ void GimbalController::update()
   double pitch_err = cur_pitch_ - target_pitch_;
   cmd.pitch = picth_pid_.Update(pitch_err, pid_period_);
   // pid for yaw
-  double yaw_err = cur_yaw_ - target_yaw_;
+  double yaw_err = std::remainder(current - target_yaw_, 2 * M_PI);
   double yaw_cmd = yaw_pid_.Update(yaw_err, pid_period_);
   if (yaw_max_accel_ > 0.0) {
     const double dt = std::chrono::duration<double>(pid_period_).count();
@@ -174,7 +223,8 @@ void GimbalController::update()
     yaw_cmd = last_yaw_cmd_ + std::clamp(yaw_cmd - last_yaw_cmd_, -max_delta, max_delta);
   }
   last_yaw_cmd_ = yaw_cmd;
-  cmd.yaw = yaw_cmd;
+  const double feedforward = has_odom_ ? chassis_rate_ : 0.0;
+  cmd.yaw = std::clamp(feedforward + yaw_cmd, -20.0, 20.0);
   // set CMD
   gimbal_vel_actuator_->set(cmd);
 }
@@ -189,7 +239,6 @@ void GimbalController::gimbal_state_timer_cb()
 
 void GimbalController::gimbal_cb(const rmoss_interfaces::msg::GimbalCmd::SharedPtr msg)
 {
-  manual_override_ = true;
   // for pitch
   if (msg->pitch_type == msg->ABSOLUTE_ANGLE) {
     target_pitch_ = msg->position.pitch;
@@ -201,11 +250,16 @@ void GimbalController::gimbal_cb(const rmoss_interfaces::msg::GimbalCmd::SharedP
   // limitation for pitch
   target_pitch_ = std::min(target_pitch_, 1.0);
   target_pitch_ = std::max(target_pitch_, -1.0);
+  const bool nav = std::chrono::steady_clock::now() < nav_until_;
+  if (nav && nav_follow_) {
+    return;
+  }
+  manual_override_ = true;
   // for yaw
   if (msg->yaw_type == msg->ABSOLUTE_ANGLE) {
     target_yaw_ = msg->position.yaw;
   } else if (msg->yaw_type == msg->RELATIVE_ANGLE) {
-    target_yaw_ = cur_yaw_ + msg->position.yaw;
+    target_yaw_ = cur_yaw_.load() - (has_odom_ ? chassis_yaw_ : 0.0) + msg->position.yaw;
   } else {
     RCLCPP_WARN(node_->get_logger(), "yaw cmd type[%d] isn't supported!", msg->yaw_type);
   }

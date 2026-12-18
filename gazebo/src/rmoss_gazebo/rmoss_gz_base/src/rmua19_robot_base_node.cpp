@@ -76,8 +76,51 @@ Rmua19RobotBaseNode::Rmua19RobotBaseNode(const rclcpp::NodeOptions & options)
     node_, chassis_actuator_, gz_gimbal_encoder_->get_position_sensor());
   gimbal_controller_ = std::make_shared<rmoss_gz_base::GimbalController>(
     node_, gimbal_vel_actuator_, gz_gimbal_encoder_->get_position_sensor());
+  chassis_controller_->set_big_yaw_patrol(gimbal_controller_->patrol_mode() != 0);
+  gimbal_controller_->set_patrol_mode_callback([this](int mode) {
+    chassis_controller_->set_big_yaw_patrol(mode != 0);
+  });
   shooter_controller_ = std::make_shared<rmoss_gz_base::ShooterController>(
     node_, shoot_actuator_, "small_shooter_controller");
+  if (node_->declare_parameter("omni", false)) {
+    fold_pub_ = gz_node_->Advertise<gz::msgs::Double>(
+      "/model/" + robot_name + "/joint/roll_fold/0/cmd_pos");
+  }
+  // SwerveDrive publishes the chassis pose, while base_link rides on the big yaw.
+  odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
+    "/Odometry", rclcpp::SensorDataQoS(), [this](const nav_msgs::msg::Odometry & odom) {
+      const auto & q = odom.pose.pose.orientation;
+      const double yaw = std::atan2(2 * (q.w*q.z + q.x*q.y), 1 - 2 * (q.y*q.y + q.z*q.z));
+      const double rate = odom.twist.twist.angular.z;
+      if (std::isfinite(yaw) && std::isfinite(rate)) {
+        sim_time_ = rclcpp::Time(odom.header.stamp).seconds();
+        last_odom_ = std::chrono::steady_clock::now();
+        chassis_controller_->set_sim_time(sim_time_);
+        gimbal_controller_->set_chassis_motion(yaw, rate, sim_time_);
+      }
+    });
+  region_sub_ = node_->create_subscription<rm_interfaces::msg::GimbalRegionCmd>(
+    "/serial/gimbal_region_cmd", 1,
+    [this](const rm_interfaces::msg::GimbalRegionCmd & msg) {
+      if (fold_pub_ && (msg.chassis_mode == 1 || msg.chassis_mode == 2)) {
+        // Hold the previous position on emergency stop or missing localization.
+        if (msg.pass_special_region == 1 || msg.chassis_mode == 2) {
+          gz::msgs::Double target;
+          target.set_data(msg.chassis_mode == 1 ? M_PI_2 : 0.0);
+          fold_pub_.Publish(target);
+        }
+      }
+      const bool follow = msg.chassis_mode == 1;
+      const bool stop = follow && msg.pass_special_region == 0;
+      if ((!stop && std::chrono::steady_clock::now() - last_odom_ > std::chrono::milliseconds(300)) ||
+        (msg.chassis_mode != 1 && msg.chassis_mode != 2) ||
+        !std::isfinite(msg.pass_region_angle)) {
+        return;
+      }
+      chassis_controller_->set_nav_mode(follow, stop, sim_time_);
+      gimbal_controller_->set_nav_mode(follow, msg.pass_special_region == 1 ?
+        msg.pass_region_angle : 500.0);
+    });
   // odometry
   if (use_odometry) {
     gz_chassis_odometry_ = std::make_shared<rmoss_gz_base::IgnOdometry>(

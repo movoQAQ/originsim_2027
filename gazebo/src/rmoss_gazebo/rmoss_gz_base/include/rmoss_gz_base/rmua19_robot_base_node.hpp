@@ -33,6 +33,7 @@
 #include "rmoss_gz_base/odometry_publisher.hpp"
 #include "rmoss_interfaces/msg/robot_status.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "rm_interfaces/msg/gimbal_region_cmd.hpp"
 #include "rmoss_gz_base/pid.hpp"
 
 namespace rmoss_gz_base
@@ -42,6 +43,14 @@ class Rmua19RobotBaseNode
 {
 public:
   explicit Rmua19RobotBaseNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+
+  ~Rmua19RobotBaseNode()
+  {
+    // Gazebo callbacks capture sensors and controllers by raw pointer.
+    for (const auto & topic : gz_node_->SubscribedTopics()) {
+      gz_node_->Unsubscribe(topic);
+    }
+  }
 
 public:
   rclcpp::node_interfaces::NodeBaseInterface::SharedPtr get_node_base_interface()
@@ -56,6 +65,11 @@ public:
 private:
   rclcpp::Node::SharedPtr node_;
   std::shared_ptr<gz::transport::Node> gz_node_;
+  rclcpp::Subscription<rm_interfaces::msg::GimbalRegionCmd>::SharedPtr region_sub_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+  gz::transport::Node::Publisher fold_pub_;
+  double sim_time_{0};
+  std::chrono::steady_clock::time_point last_odom_{};
   // ros sub
   rclcpp::Subscription<rmoss_interfaces::msg::RobotStatus>::SharedPtr robot_status_sub_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr enable_power_sub_;

@@ -13,6 +13,7 @@
 // limitations under the License.
 #include "rmoss_gz_base/chassis_controller.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -28,6 +29,8 @@ ChassisController::ChassisController(
 {
   node_->declare_parameter(controller_name + ".follow_yaw", follow_mode_flag_);
   node_->get_parameter(controller_name + ".follow_yaw", follow_mode_flag_);
+  node_->declare_parameter(controller_name + ".spin_vel_comp_time", spin_vel_comp_time_);
+  node_->get_parameter(controller_name + ".spin_vel_comp_time", spin_vel_comp_time_);
   declare_pid_parameter(node_, controller_name + ".follow_yaw_pid");
   get_pid_parameter(node_, controller_name + ".follow_yaw_pid", chassis_pid_param_);
   set_chassis_pid(chassis_pid_param_);
@@ -51,34 +54,39 @@ ChassisController::ChassisController(
 
 void ChassisController::update()
 {
-  static const auto DT = std::chrono::milliseconds(10);
   geometry_msgs::msg::Twist result_vel;
-  
-  if (follow_mode_flag_) {// 跟随车体
-    // follow mode
-    result_vel.linear = target_vel_.linear;
-    result_vel.angular.z = chassis_pid_.Update(cur_yaw_, DT);
-  } else { // 跟随云台
-    result_vel.angular.z = target_vel_.angular.z;
-    result_vel.linear.x =  target_vel_.linear.x * std::cos(cur_yaw_) + target_vel_.linear.y * std::sin(cur_yaw_);
-    result_vel.linear.y = -target_vel_.linear.x * std::sin(cur_yaw_) + target_vel_.linear.y * std::cos(cur_yaw_);
+  const bool nav = std::chrono::steady_clock::now() < nav_until_;
+  const double yaw = cur_yaw_.load();
+  if (nav && nav_stop_) {
+    chassis_actuator_->set(result_vel);
+    return;
   }
+  const bool connector_follow = nav && nav_follow_;
+  const bool follow_mode = connector_follow || !big_yaw_patrol_;
+  if (follow_mode) {
+    // Follow mode (跟头模式): align chassis yaw to big yaw (cur_yaw_ -> 0).
+    result_vel.angular.z = std::clamp(-5.0 * yaw, -7.0, 7.0);
+  } else {
+    // Spin mode (陀螺模式): CCW spin synchronized with big-yaw opposite CW patrol.
+    if (!has_sim_time_) {
+      spin_rate_ = std::sqrt(47.0);
+    }
+    result_vel.angular.z = spin_rate_;
+  }
+  // Compensate control-to-physics latency so linear velocity in base_link/world stays accurate during spin.
+  const double yaw_comp = yaw + result_vel.angular.z * spin_vel_comp_time_;
+  result_vel.linear.x =  target_vel_.linear.x * std::cos(yaw_comp) + target_vel_.linear.y * std::sin(yaw_comp);
+  result_vel.linear.y = -target_vel_.linear.x * std::sin(yaw_comp) + target_vel_.linear.y * std::cos(yaw_comp);
   // publish CMD
   chassis_actuator_->set(result_vel);
 }
 
 void ChassisController::chassis_cb(const rmoss_interfaces::msg::ChassisCmd::SharedPtr msg)
 {
-  if (msg->type == msg->VELOCITY) {
-    target_vel_ = msg->twist;
-    follow_mode_flag_ = false;
-  } else if (msg->type == msg->FOLLOW_GIMBAL) {
+  if (msg->type == msg->VELOCITY || msg->type == msg->FOLLOW_GIMBAL) {
     target_vel_.linear.x = msg->twist.linear.x;
     target_vel_.linear.y = msg->twist.linear.y;
-    if (!follow_mode_flag_) {
-      follow_mode_flag_ = true;
-      chassis_pid_.Reset();
-    }
+    target_vel_.angular.z = msg->twist.angular.z;
   } else {
     RCLCPP_WARN(node_->get_logger(), "chassis type[%d] isn't supported!", msg->type);
   }
@@ -87,7 +95,6 @@ void ChassisController::chassis_cb(const rmoss_interfaces::msg::ChassisCmd::Shar
 void ChassisController::cmd_vel_cb(const geometry_msgs::msg::Twist::SharedPtr msg)
 {
   target_vel_ = *msg;
-  follow_mode_flag_ = false;
 }
 
 void ChassisController::set_chassis_pid(PidParam pid_param)
